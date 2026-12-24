@@ -30,27 +30,13 @@ public partial class ActionForm : UserControl
     public event Action<string>? NameSuggested;
 
     readonly System.Windows.Threading.DispatcherTimer cursorTimer = new() { Interval = TimeSpan.FromMilliseconds(50) };
-    bool f8Down;
 
     public ActionForm()
     {
         InitializeComponent();
-        cursorTimer.Tick += (_, _) => FollowCursor();
         Unloaded += (_, _) => cursorTimer.Stop();
-    }
-
-    /// <summary>Affiche la position en direct ; F8 l'enregistre, même dans une autre application.</summary>
-    void FollowCursor()
-    {
-        var (x, y) = Native.CursorPosition();
-        CursorText.Text = $"X {x}   Y {y}";
-        var down = Native.IsKeyDown(0x77);
-        if (down && !f8Down)
-        {
-            (XBox.Text, YBox.Text) = (x.ToString(), y.ToString());
-            System.Media.SystemSounds.Asterisk.Play();
-        }
-        f8Down = down;
+        CaptureSouris.Attach(this, cursorTimer, MousePanel, CursorText, XBox, YBox);
+        MarcheArriere.Attach(this, steps, StepList, ScenarioPanel);
     }
 
     ActionKind Kind => (Kinds.SelectedItem as KindInfo)?.Kind ?? ActionKind.None;
@@ -163,7 +149,7 @@ public partial class ActionForm : UserControl
     {
         ActionKind.None => "Choisis une action.",
         ActionKind.Scenario when steps.Count == 0 => "Ajoute au moins une étape.",
-        ActionKind.Mouse when !int.TryParse(XBox.Text, out _) || !int.TryParse(YBox.Text, out _) => "Enregistre une position avec F8, ou écris X et Y.",
+        ActionKind.Mouse when !int.TryParse(XBox.Text, out _) || !int.TryParse(YBox.Text, out _) => "Enregistre une position avec le bouton ou F8, ou écris X et Y.",
         _ => Catalog.Problem(Read())
     };
 

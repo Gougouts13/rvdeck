@@ -62,6 +62,7 @@ public partial class MainWindow : Window
         saveTimer.Tick += (_, _) => { saveTimer.Stop(); Save(); };
         hoverTimer.Tick += (_, _) => { hoverTimer.Stop(); hoverOpen?.Invoke(); };
         Elgato.Message += Notify;
+        MarcheArriere.AttachMain(this, Status, Commit, Notify);
         Elgato.FaceChanged += context =>
         {
             for (int i = 0; i < Store.ButtonsPerPage; i++)
@@ -258,7 +259,7 @@ public partial class MainWindow : Window
             if (button.Action != ActionKind.Scenario && button.Icon == "" && button.Image == "" && button.Action != ActionKind.Launch)
                 button.Icon = Catalog.Glyph(button);
             button.Append(step);
-            CurrentPage.Buttons[index] = button;
+            MarcheArriere.SetChained(CurrentPage.Buttons, index, button);
             Commit();
             Notify($"« {button.Label} » enchaîne maintenant {button.Steps.Count} étapes.");
         }
@@ -279,6 +280,7 @@ public partial class MainWindow : Window
             Library.Children.Add(new TextBlock { Text = plugin.Name + " (Elgato)", Style = (Style)FindResource("Caption"), Margin = new Thickness(4, 12, 0, 6) });
             foreach (var action in plugin.Actions) AddToLibrary(action.Name, "\uEA86", "Plugin Elgato " + plugin.Name, ActionKind.Elgato, action.Uuid);
         }
+        ClasserActions.Apply(Library, Store.DataDir);
     }
 
     void AddToLibrary(string name, string glyph, string help, ActionKind kind, string target)
@@ -408,13 +410,15 @@ public partial class MainWindow : Window
     {
         var data = CurrentPage.Buttons[index];
         var places = Places(index);
-        OpenMenu(key,
+        OpenMenu(key, PartagerBouton.Menu(new (string, bool, Action)[]
+        {
             ("Modifier…", true, () => Edit(index)),
             // Le second menu s'ouvre une fois le premier fermé.
             ("Déplacer vers…", !data.IsEmpty && places.Length > 1, () => Dispatcher.BeginInvoke(() => OpenMenu(key, places))),
             ("Copier", !data.IsEmpty, () => { copied = data.Duplicate(); Notify("Bouton copié : clic droit sur un autre bouton pour le coller."); }),
             ("Coller", copied != null, () => { if (!MayLose(data)) return; CurrentPage.Buttons[index] = copied!.Duplicate(); Commit(); }),
-            ("Vider", !data.IsEmpty, () => { if (!MayLose(data)) return; CurrentPage.Buttons[index] = new(); Commit(); }));
+            ("Vider", !data.IsEmpty, () => { if (!MayLose(data)) return; CurrentPage.Buttons[index] = new(); Commit(); })
+        }, this, CurrentPage, index));
     }
 
     /// <summary>Les pages du profil et leurs dossiers, où un bouton peut être déplacé.</summary>

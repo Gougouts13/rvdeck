@@ -4,7 +4,10 @@ Un deck de 12 boutons pour Windows, dans l'esprit d'un Stream Deck, sans matéri
 
 - Ouvrir un site, un programme, un fichier ou un dossier ; fermer une application
 - Raccourcis clavier, texte, souris, volume, musique, luminosité
-- Scénarios : plusieurs étapes derrière une seule touche
+- Scénarios : plusieurs étapes derrière une seule touche, avec marche arrière
+- Position de la souris enregistrée avec F8, Ctrl + Maj ou un bouton (RV Deck se replie 4 secondes)
+- Liste d'actions à classer soi-même : ordre, A à Z, catégories
+- Export et import d'un seul bouton (`.rvbouton`)
 - Pages, dossiers de boutons et profils, avec export et import
 - Icônes personnelles, police, taille et couleurs
 - Mode mini et plein écran
