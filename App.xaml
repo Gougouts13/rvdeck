@@ -231,7 +231,7 @@
         <Setter.Value>
           <ControlTemplate TargetType="ContextMenu">
             <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="4">
-              <ItemsPresenter/>
+              <ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer>
             </Border>
           </ControlTemplate>
         </Setter.Value>

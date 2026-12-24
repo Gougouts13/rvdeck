@@ -407,11 +407,33 @@ public partial class MainWindow : Window
     void ShowKeyMenu(Button key, int index)
     {
         var data = CurrentPage.Buttons[index];
+        var places = Places(index);
         OpenMenu(key,
             ("Modifier…", true, () => Edit(index)),
+            // Le second menu s'ouvre une fois le premier fermé.
+            ("Déplacer vers…", !data.IsEmpty && places.Length > 1, () => Dispatcher.BeginInvoke(() => OpenMenu(key, places))),
             ("Copier", !data.IsEmpty, () => { copied = data.Duplicate(); Notify("Bouton copié : clic droit sur un autre bouton pour le coller."); }),
             ("Coller", copied != null, () => { if (!MayLose(data)) return; CurrentPage.Buttons[index] = copied!.Duplicate(); Commit(); }),
             ("Vider", !data.IsEmpty, () => { if (!MayLose(data)) return; CurrentPage.Buttons[index] = new(); Commit(); }));
+    }
+
+    /// <summary>Les pages du profil et leurs dossiers, où un bouton peut être déplacé.</summary>
+    (string, bool, Action)[] Places(int index)
+    {
+        var source = CurrentPage;
+        var moved = source.Buttons[index];
+        var places = new List<(string, bool, Action)>();
+        foreach (var page in PageList) Add(page, page.Name, 0);
+        return places.ToArray();
+
+        void Add(DeckPage page, string name, int depth)
+        {
+            if (page == moved.Folder) return; // un dossier ne va pas dans lui-même
+            var note = page == source ? " (ici)" : page.Buttons.Any(b => b.IsEmpty) ? "" : " (plein)";
+            places.Add((new string(' ', depth * 5) + (depth > 0 ? "›  " : "") + name + note, note == "", () => MoveInto(page, name, (source, index))));
+            foreach (var button in page.Buttons)
+                if (button.Folder != null) Add(button.Folder, FolderName(button), depth + 1);
+        }
     }
 
     void OpenMenu(UIElement target, params (string Text, bool Enabled, Action Run)[] entries)
