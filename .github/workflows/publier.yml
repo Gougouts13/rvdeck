@@ -1,0 +1,49 @@
+name: Publier
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Nouvelle version ?
+        id: check
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ver = [regex]::Match((Get-Content RVDeck.csproj -Raw), '<Version>([^<]+)</Version>').Groups[1].Value
+          "version=$ver" >> $env:GITHUB_OUTPUT
+          gh release view "v$ver" *> $null
+          if ($LASTEXITCODE -eq 0) { Write-Host "v$ver deja publiee"; "publish=false" >> $env:GITHUB_OUTPUT }
+          else { Write-Host "v$ver a publier"; "publish=true" >> $env:GITHUB_OUTPUT }
+          $global:LASTEXITCODE = 0
+
+      - name: Compiler
+        shell: pwsh
+        run: |
+          dotnet publish RVDeck.csproj -c Release -o out "-p:UpdateUrl=https://api.github.com/repos/${{ github.repository }}/releases/latest"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Copy-Item "out/RV Deck.exe" out/RVDeck.exe
+
+      - name: Publier
+        if: steps.check.outputs.publish == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = "${{ steps.check.outputs.version }}"
+          gh release create "v$v" out/RVDeck.exe --title "RV Deck $v" `
+            --notes "Dans RV Deck : A propos, puis Rechercher une mise a jour. Premiere installation : voir le README."
