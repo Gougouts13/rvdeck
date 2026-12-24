@@ -1,0 +1,137 @@
+<UserControl x:Class="RVDeck.ActionForm"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel>
+    <ListBox x:Name="Kinds" Style="{StaticResource Chips}" SelectionChanged="Kind_Changed" AutomationProperties.Name="Action"/>
+    <Grid Margin="0,12,0,0">
+      <StackPanel x:Name="LaunchPanel">
+        <TextBlock Style="{StaticResource Caption}" Text="Appli, fichier ou dossier"/>
+        <TextBox x:Name="PathBox" TextChanged="Edited" AutomationProperties.Name="Appli, fichier ou dossier"/>
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+          <Button Style="{StaticResource Flat}" Content="Mes applis…" Click="PickApp_Click"/>
+          <Button Style="{StaticResource Flat}" Content="Fichier…" Margin="6,0,0,0" Click="BrowseFile_Click"/>
+          <Button Style="{StaticResource Flat}" Content="Dossier…" Margin="6,0,0,0" Click="BrowseFolder_Click"/>
+        </StackPanel>
+        <TextBlock Style="{StaticResource Caption}" Text="Paramètres (facultatif)" Margin="0,14,0,6"/>
+        <TextBox x:Name="ArgsBox" AutomationProperties.Name="Paramètres"/>
+      </StackPanel>
+
+      <StackPanel x:Name="WebPanel">
+        <TextBlock Style="{StaticResource Caption}" Text="Adresse du site"/>
+        <TextBox x:Name="UrlBox" TextChanged="Edited" AutomationProperties.Name="Adresse du site"/>
+      </StackPanel>
+
+      <StackPanel x:Name="ClosePanel">
+        <TextBlock Style="{StaticResource Caption}" Text="Appli à fermer (vide = celle que tu utilises à ce moment-là)"/>
+        <TextBox x:Name="CloseBox" TextChanged="Edited" AutomationProperties.Name="Appli à fermer"/>
+        <TextBlock Style="{StaticResource Caption}" Text="Ouvertes en ce moment" Margin="0,14,0,6"/>
+        <ListBox x:Name="OpenApps" Style="{StaticResource Chips}" SelectionChanged="OpenApp_Changed" AutomationProperties.Name="Applis ouvertes"/>
+        <CheckBox x:Name="ForceBox" Margin="0,8,0,0">
+          <TextBlock TextWrapping="Wrap" Text="Forcer la fermeture (le travail non enregistré est perdu)"/>
+        </CheckBox>
+      </StackPanel>
+
+      <StackPanel x:Name="HotkeyPanel">
+        <TextBlock Style="{StaticResource Caption}" Text="Clique dans le champ et tape ton raccourci. Pour la touche Windows, coche la case."/>
+        <TextBox x:Name="KeyBox" IsReadOnly="True" IsReadOnlyCaretVisible="False" PreviewKeyDown="KeyBox_KeyDown" AutomationProperties.Name="Touche"/>
+        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+          <CheckBox x:Name="CtrlBox" Content="Ctrl" Click="Modifier_Click"/>
+          <CheckBox x:Name="AltBox" Content="Alt" Click="Modifier_Click"/>
+          <CheckBox x:Name="ShiftBox" Content="Maj" Click="Modifier_Click"/>
+          <CheckBox x:Name="WinBox" Content="Windows" Click="Modifier_Click"/>
+        </StackPanel>
+      </StackPanel>
+
+      <StackPanel x:Name="TextPanel">
+        <TextBlock Style="{StaticResource Caption}" Text="Texte à écrire (enregistré en clair : n'y mets pas de mot de passe)"/>
+        <TextBox x:Name="TypedBox" AcceptsReturn="True" TextWrapping="Wrap" Height="150" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Texte à écrire"/>
+      </StackPanel>
+
+      <StackPanel x:Name="MousePanel">
+        <TextBlock Style="{StaticResource Caption}" Text="Position actuelle de la souris"/>
+        <TextBlock x:Name="CursorText" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource Accent}" AutomationProperties.AutomationId="CursorText"/>
+        <TextBlock Style="{StaticResource Caption}" Margin="0,6,0,12" Text="Place la souris à l'endroit voulu, n'importe où sur l'écran, puis appuie sur F8 pour enregistrer la position."/>
+        <TextBlock Style="{StaticResource Caption}" Text="Position enregistrée"/>
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="X" Margin="0,0,8,0" VerticalAlignment="Center"/>
+          <TextBox x:Name="XBox" Width="84" MaxLength="6" AutomationProperties.Name="Position X"/>
+          <TextBlock Text="Y" Margin="16,0,8,0" VerticalAlignment="Center"/>
+          <TextBox x:Name="YBox" Width="84" MaxLength="6" AutomationProperties.Name="Position Y"/>
+        </StackPanel>
+        <TextBlock Style="{StaticResource Caption}" Text="Une fois sur place" Margin="0,14,0,6"/>
+        <ListBox x:Name="MouseList" Style="{StaticResource Chips}" Width="330" HorizontalAlignment="Left" SelectionChanged="List_Changed" AutomationProperties.Name="Clic">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+        </ListBox>
+        <CheckBox x:Name="ReturnBox" Margin="0,6,0,0" Content="Remettre ensuite la souris où elle était"/>
+      </StackPanel>
+
+      <StackPanel x:Name="LevelPanel">
+        <ListBox x:Name="LevelList" Style="{StaticResource Chips}" SelectionChanged="Level_Changed" AutomationProperties.Name="Réglage"/>
+        <StackPanel x:Name="AmountRow" Orientation="Horizontal" Margin="0,8,0,0">
+          <Slider x:Name="AmountSlider" Width="230" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center"
+                  ValueChanged="Amount_Changed" AutomationProperties.Name="Pourcentage"/>
+          <TextBlock x:Name="AmountText" Margin="12,0,0,0" FontSize="14" VerticalAlignment="Center"/>
+        </StackPanel>
+      </StackPanel>
+
+      <ListBox x:Name="MediaList" Style="{StaticResource Chips}" SelectionChanged="List_Changed" AutomationProperties.Name="Commande de musique"/>
+      <TextBlock x:Name="FolderPanel" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                 Text="Ce bouton ouvre un nouvel écran de 12 boutons. Donne-lui un nom à gauche, enregistre, puis clique dessus pour l'ouvrir et le remplir. « Retour », en bas, ramène à l'écran d'avant."/>
+      <ListBox x:Name="PageList" Style="{StaticResource Chips}" SelectionChanged="List_Changed" AutomationProperties.Name="Page à ouvrir"/>
+      <ListBox x:Name="ProfileList" Style="{StaticResource Chips}" SelectionChanged="List_Changed" AutomationProperties.Name="Profil à ouvrir"/>
+
+      <StackPanel x:Name="DelayPanel">
+        <TextBlock Style="{StaticResource Caption}" Text="Temps d'attente"/>
+        <StackPanel Orientation="Horizontal">
+          <TextBox x:Name="MinutesBox" Width="64" MaxLength="2" AutomationProperties.Name="Minutes"/>
+          <TextBlock Text="min" Margin="8,0,16,0" VerticalAlignment="Center"/>
+          <TextBox x:Name="DelayBox" Width="80" MaxLength="6" AutomationProperties.Name="Secondes"/>
+          <TextBlock Text="s" Margin="8,0,0,0" VerticalAlignment="Center"/>
+        </StackPanel>
+        <ListBox x:Name="DelayPresets" Style="{StaticResource Chips}" Margin="0,12,0,0" SelectionChanged="DelayPreset_Changed" AutomationProperties.Name="Temps courants"/>
+      </StackPanel>
+
+      <StackPanel x:Name="ScenarioPanel">
+        <DockPanel Margin="0,0,0,8">
+          <Button DockPanel.Dock="Right" Style="{StaticResource Flat}" Content="Quitter le scénario…" Padding="10,5" Click="LeaveScenario_Click" ToolTip="Choisir une autre action pour ce bouton"/>
+          <TextBlock Text="Scénario" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </DockPanel>
+        <TextBlock Style="{StaticResource Caption}" Text="Étapes, exécutées de haut en bas. Glisse une étape pour changer l'ordre."/>
+        <ListBox x:Name="StepList" Style="{StaticResource Rows}" Height="190" AllowDrop="True" AutomationProperties.Name="Étapes"
+                 MouseDoubleClick="EditStep_Click" PreviewMouseLeftButtonDown="Step_MouseDown" PreviewMouseMove="Step_MouseMove" Drop="Step_Drop"/>
+        <WrapPanel Margin="0,8,0,0">
+          <Button Style="{StaticResource Flat}" Content="Modifier" Click="EditStep_Click"/>
+          <Button Style="{StaticResource Flat}" Content="Monter" Margin="6,0,0,0" Click="Up_Click"/>
+          <Button Style="{StaticResource Flat}" Content="Descendre" Margin="6,0,0,0" Click="Down_Click"/>
+          <Button Style="{StaticResource Flat}" Content="Retirer" Margin="6,0,0,0" Click="RemoveStep_Click"/>
+        </WrapPanel>
+        <TextBlock Style="{StaticResource Caption}" Text="Clique sur une action pour l'ajouter comme étape" Margin="0,14,0,6"/>
+        <ListBox x:Name="StepKinds" Style="{StaticResource Chips}" SelectionChanged="StepKind_Changed" AutomationProperties.Name="Ajouter une étape"/>
+      </StackPanel>
+
+      <StackPanel x:Name="ElgatoPanel">
+        <TextBlock x:Name="NoElgato" Style="{StaticResource Caption}" Text="Aucun plugin Elgato chargé. Utilise le menu Plugins de la fenêtre principale."/>
+        <ListBox x:Name="ElgatoList" Style="{StaticResource Chips}" SelectionChanged="Elgato_Changed" AutomationProperties.Name="Action de plugin Elgato"/>
+        <Button x:Name="ElgatoSettings" Style="{StaticResource Primary}" Content="Réglages du plugin…" HorizontalAlignment="Left" Margin="0,8,0,8" Click="ElgatoSettings_Click"/>
+        <TextBlock x:Name="ElgatoHelp" Style="{StaticResource Caption}" Text="Les réglages s'ouvrent dans une petite fenêtre et s'enregistrent tout seuls."/>
+      </StackPanel>
+
+      <StackPanel x:Name="PluginPanel">
+        <TextBlock x:Name="NoPlugin" Style="{StaticResource Caption}" Text="Aucun plugin chargé. Utilise le menu Plugins de la fenêtre principale."/>
+        <ListBox x:Name="PluginList" Style="{StaticResource Chips}" SelectionChanged="Plugin_Changed" AutomationProperties.Name="Action de plugin"/>
+        <StackPanel x:Name="PluginFields" Margin="0,8,0,0"/>
+      </StackPanel>
+    </Grid>
+
+    <StackPanel x:Name="OpenWithPanel" Margin="0,14,0,0">
+      <TextBlock Style="{StaticResource Caption}" Text="Ouvrir avec (vide = programme habituel)"/>
+      <TextBox x:Name="OpenWithBox" AutomationProperties.Name="Ouvrir avec"/>
+      <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+        <Button Style="{StaticResource Flat}" Content="Choisir le programme…" Click="PickOpenWith_Click"/>
+        <Button Style="{StaticResource Flat}" Content="Parcourir…" Margin="6,0,0,0" Click="BrowseOpenWith_Click"/>
+      </StackPanel>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

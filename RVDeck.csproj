@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <DebugType>none</DebugType>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>RV Deck</AssemblyName>
+    <RootNamespace>RVDeck</RootNamespace>
+    <Product>RV Deck</Product>
+    <!-- Augmenter ce numéro suffit pour que GitHub compile et publie une nouvelle version -->
+    <Version>3.4.0</Version>
+    <!-- Où chercher les mises à jour -->
+    <UpdateUrl Condition="'$(UpdateUrl)' == ''">https://api.github.com/repos/Gougouts13/rvdeck/releases/latest</UpdateUrl>
+    <ApplicationIcon>rvdeck.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="rvdeck.ico" />
+    <AssemblyMetadata Include="UpdateUrl" Value="$(UpdateUrl)" />
+  </ItemGroup>
+</Project>

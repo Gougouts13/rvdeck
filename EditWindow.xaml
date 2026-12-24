@@ -1,0 +1,86 @@
+<Window x:Class="RVDeck.EditWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:RVDeck"
+        Title="Modifier le bouton" Width="880" Height="730" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Background="{StaticResource Panel}" Foreground="{StaticResource Ink}"
+        FontFamily="Segoe UI" UseLayoutRounding="True">
+  <Grid Margin="20">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="372"/>
+      <ColumnDefinition Width="28"/>
+      <ColumnDefinition/>
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <DockPanel>
+      <DockPanel DockPanel.Dock="Top">
+        <Button x:Name="Preview" Style="{StaticResource DeckKey}" Margin="0,0,16,0" VerticalAlignment="Top" IsHitTestVisible="False" AllowDrop="False"/>
+        <StackPanel>
+          <TextBlock Style="{StaticResource Caption}" Text="Nom affiché"/>
+          <TextBox x:Name="LabelBox" MaxLength="40" TextChanged="Label_Changed" AutomationProperties.Name="Nom affiché"/>
+          <local:ColorPicker x:Name="Colors" Margin="0,10,0,0"/>
+        </StackPanel>
+      </DockPanel>
+      <DockPanel DockPanel.Dock="Top" Margin="0,16,0,8">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button Style="{StaticResource Primary}" Content="Créer…" Padding="10,5" Click="Create_Click" ToolTip="Dessiner sa propre icône"/>
+          <Button Style="{StaticResource Flat}" Content="Ajouter…" Padding="10,5" Margin="6,0,0,0" Click="AddIcons_Click" ToolTip="Ajouter une ou plusieurs images à la bibliothèque d'icônes"/>
+          <Button Style="{StaticResource Flat}" Content="Automatique" Padding="10,5" Margin="6,0,0,0" Click="AutoIcon_Click"/>
+        </StackPanel>
+        <TextBlock Style="{StaticResource Caption}" Text="Icône" VerticalAlignment="Center" Margin="0"/>
+      </DockPanel>
+      <CheckBox x:Name="FillBox" DockPanel.Dock="Bottom" Margin="0,8,0,0" Content="L'image remplit toute la touche" Click="Fill_Click"/>
+      <ScrollViewer x:Name="IconScroll" VerticalScrollBarVisibility="Auto" Background="Transparent" AllowDrop="True" DragOver="Icons_DragOver" Drop="Icons_Drop">
+        <ListBox x:Name="Icons" Style="{StaticResource Chips}" SelectionChanged="Icon_Changed" AutomationProperties.Name="Icône"
+                 PreviewMouseRightButtonDown="Icons_RightDown" MouseRightButtonUp="Icons_RightUp">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <Grid Width="20" Height="20">
+                <Image Source="{Binding Picture}" RenderOptions.BitmapScalingMode="HighQuality" Margin="-4"/>
+                <TextBlock Text="{Binding Glyph}" FontFamily="Segoe MDL2 Assets" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </ScrollViewer>
+    </DockPanel>
+
+    <DockPanel Grid.Column="2">
+      <ListBox x:Name="Sections" DockPanel.Dock="Top" Style="{StaticResource Chips}" Margin="0,0,0,10" SelectionChanged="Section_Changed" AutomationProperties.Name="Rubrique"/>
+      <Grid>
+        <ScrollViewer x:Name="ActionSection" VerticalScrollBarVisibility="Auto">
+          <local:ActionForm x:Name="Form"/>
+        </ScrollViewer>
+        <DockPanel x:Name="StyleSection" Visibility="Collapsed">
+          <StackPanel DockPanel.Dock="Bottom">
+            <TextBlock Style="{StaticResource Caption}" Text="Taille du texte" Margin="0,12,0,4"/>
+            <DockPanel>
+              <TextBlock x:Name="SizeText" DockPanel.Dock="Right" Width="40" TextAlignment="Right" FontSize="14"/>
+              <Slider x:Name="SizeSlider" Minimum="8" Maximum="32" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="Size_Changed" AutomationProperties.Name="Taille du texte"/>
+            </DockPanel>
+            <TextBlock Style="{StaticResource Caption}" Text="Couleur du texte" Margin="0,12,0,6"/>
+            <local:ColorPicker x:Name="TextColors"/>
+            <CheckBox x:Name="StyleAllBox" Margin="0,14,0,0" Content="Appliquer ce style à tous les boutons du profil"/>
+          </StackPanel>
+          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Caption}" Text="Police"/>
+          <ListBox x:Name="Fonts" Style="{StaticResource Rows}" SelectionChanged="Font_Changed" AutomationProperties.Name="Police">
+            <ListBox.ItemTemplate>
+              <DataTemplate><TextBlock Text="{Binding}" FontFamily="{Binding}" FontSize="15"/></DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Grid>
+    </DockPanel>
+
+    <DockPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,16,0,0">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+        <Button Style="{StaticResource Flat}" Content="Annuler" IsCancel="True" Margin="0,0,8,0"/>
+        <Button Style="{StaticResource Primary}" Content="Enregistrer" Click="Save_Click"/>
+      </StackPanel>
+      <TextBlock x:Name="Error" Foreground="{StaticResource Accent}" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="13"/>
+    </DockPanel>
+  </Grid>
+</Window>

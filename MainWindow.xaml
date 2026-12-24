@@ -1,0 +1,83 @@
+<Window x:Class="RVDeck.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="RV Deck" Icon="rvdeck.ico" WindowStyle="None" ResizeMode="CanResize"
+        Background="{StaticResource Bg}" Foreground="{StaticResource Ink}"
+        FontFamily="Segoe UI" UseLayoutRounding="True" ShowActivated="False">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="0" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0"/>
+  </WindowChrome.WindowChrome>
+  <Border BorderBrush="{StaticResource Line}" BorderThickness="1">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition x:Name="HeaderRow" Height="46"/>
+        <RowDefinition/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition x:Name="StatusRow" Height="30"/>
+      </Grid.RowDefinitions>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition/>
+        <ColumnDefinition Width="Auto"/>
+      </Grid.ColumnDefinitions>
+
+      <DockPanel x:Name="HeaderPanel" Grid.ColumnSpan="2" Background="Transparent" MouseLeftButtonDown="Header_MouseDown">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,8,0">
+          <Button x:Name="PluginsButton" Style="{StaticResource Flat}" Focusable="False" Background="Transparent" Content="Plugins" Padding="10,5" Margin="0,0,4,0"
+                  VerticalAlignment="Center" Click="Plugins_Click" ToolTip="Charger ou supprimer un plugin"/>
+          <Button Style="{StaticResource Glyph}" Content="&#xE8FD;" Click="Library_Click" ToolTip="Afficher ou masquer les actions" AutomationProperties.Name="Afficher ou masquer les actions"/>
+          <Button x:Name="ScreenButton" Style="{StaticResource Glyph}" Content="&#xE740;" Click="Screen_Click" ToolTip="Plein écran (F11)" AutomationProperties.Name="Plein écran"/>
+          <Button Style="{StaticResource Glyph}" Content="&#xE73F;" Click="Mini_Click" ToolTip="Mode mini : seulement les boutons et les pages" AutomationProperties.Name="Mode mini"/>
+          <ToggleButton x:Name="PinButton" Style="{StaticResource Glyph}" Content="&#xE718;" Click="Pin_Click"
+                        ToolTip="Garder au premier plan" AutomationProperties.Name="Garder au premier plan"/>
+          <Button Style="{StaticResource Glyph}" Content="&#xE921;" Click="Minimize_Click" ToolTip="Réduire" AutomationProperties.Name="Réduire"/>
+          <Button Style="{StaticResource Glyph}" Content="&#xE8BB;" Click="Close_Click" ToolTip="Fermer" AutomationProperties.Name="Fermer"/>
+        </StackPanel>
+        <TextBlock Margin="18,0,14,0" VerticalAlignment="Center" FontSize="17" FontWeight="Bold">
+          <Run Text="RV" Foreground="{StaticResource Accent}"/><Run Text=" Deck"/>
+        </TextBlock>
+        <Button x:Name="ProfileButton" Style="{StaticResource Flat}" Focusable="False" Padding="12,5" HorizontalAlignment="Left" VerticalAlignment="Center"
+                Click="Profile_Click" ToolTip="Changer, créer ou supprimer un profil" AutomationProperties.Name="Profils"/>
+      </DockPanel>
+
+      <Border Grid.Row="1" Grid.RowSpan="2" Background="Transparent" MouseLeftButtonDown="Back_MouseDown" MouseRightButtonUp="Back_RightClick"/>
+      <Viewbox x:Name="DeckBox" Grid.Row="1" Margin="10,0">
+        <UniformGrid x:Name="Deck" Rows="3" Columns="4" Background="Transparent" MouseWheel="Deck_MouseWheel"/>
+      </Viewbox>
+      <Border x:Name="MiniMessage" Grid.Row="1" Visibility="Collapsed" VerticalAlignment="Bottom" Background="{StaticResource Panel}" BorderBrush="{StaticResource Accent}"
+              BorderThickness="1" CornerRadius="6" Padding="8,5" Margin="8,0" IsHitTestVisible="False">
+        <TextBlock x:Name="MiniText" FontSize="12" TextWrapping="Wrap" MaxHeight="50" TextTrimming="CharacterEllipsis"/>
+      </Border>
+
+      <Border x:Name="LibraryPanel" Grid.Row="1" Grid.RowSpan="3" Grid.Column="1" Width="216" Background="{StaticResource Panel}" Padding="10,12,4,10">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Style="{StaticResource Caption}" Margin="4,0,6,8" Text="Glisse une action sur un bouton"/>
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="Library"/>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+
+      <DockPanel x:Name="PagesRow" Grid.Row="2" Margin="16,8,16,0">
+        <Button x:Name="FullButton" DockPanel.Dock="Right" Visibility="Collapsed" Style="{StaticResource Glyph}" Content="&#xE923;" Click="Mini_Click"
+                ToolTip="Revenir à l'affichage complet" AutomationProperties.Name="Affichage complet"/>
+        <Button x:Name="AddPageButton" DockPanel.Dock="Right" Style="{StaticResource Flat}" Focusable="False" VerticalAlignment="Top"
+                Padding="11,7" Content="+ Page" Click="AddPage_Click" ToolTip="Ajouter une page de 12 boutons"/>
+        <ScrollViewer x:Name="PagesScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                      PreviewMouseWheel="Pages_MouseWheel">
+          <StackPanel x:Name="Pages" Orientation="Horizontal"/>
+        </ScrollViewer>
+      </DockPanel>
+
+      <DockPanel x:Name="StatusPanel" Grid.Row="3" Margin="18,2,12,0">
+        <Button DockPanel.Dock="Right" Style="{StaticResource Glyph}" Width="28" Height="24" Margin="6,0,0,0" Foreground="{StaticResource Muted}" Content="&#xE946;"
+                Click="About_Click" ToolTip="À propos de RV Deck" AutomationProperties.Name="À propos"/>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" ToolTip="Luminosité des touches de RV Deck">
+          <TextBlock Text="&#xE706;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="10,0,4,0"/>
+          <Slider x:Name="DeckLight" Width="86" Minimum="0.25" Maximum="1" Focusable="False" IsMoveToPointEnabled="True" VerticalAlignment="Center"
+                  ValueChanged="DeckLight_Changed" AutomationProperties.Name="Luminosité des touches"/>
+        </StackPanel>
+        <TextBlock x:Name="Status" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+      </DockPanel>
+    </Grid>
+  </Border>
+</Window>
