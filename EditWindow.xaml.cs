@@ -15,7 +15,7 @@ public partial class EditWindow : Window
         public ImageSource? Picture => Image == "" ? null : picture ??= KeyFace.LoadImage(Store.ImagePath(Image));
     }
 
-    const string ActionTab = "Action", DoubleTab = "Double-clic", StyleTab = "Personnalisation", BaseFont = "Segoe UI";
+    const string ActionTab = "Action", DoubleTab = "Double-clic", TripleTab = "Triple-clic", StyleTab = "Personnalisation", BaseFont = "Segoe UI";
 
     readonly DeckConfig config;
     readonly bool isNew, ready;
@@ -23,10 +23,29 @@ public partial class EditWindow : Window
     /// <summary>Étapes déjà enregistrées, pour savoir s'il y en a de nouvelles à la fermeture.</summary>
     readonly string savedSteps;
 
-    // Onglet « Double-clic » : une deuxième action, facultative.
-    readonly ActionForm doubleForm = new() { Margin = new Thickness(0, 14, 0, 0) };
-    readonly CheckBox doubleBox = new() { Content = "Lancer une autre action avec un double-clic" };
-    readonly ScrollViewer doubleSection = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Visibility = Visibility.Collapsed };
+    /// <summary>Onglet « Double-clic » ou « Triple-clic » : une action de plus, facultative.</summary>
+    sealed class Extra
+    {
+        public readonly string Tab;
+        public readonly ActionForm Form = new() { Margin = new Thickness(0, 14, 0, 0) };
+        public readonly CheckBox Box = new();
+        public readonly ScrollViewer Section = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Visibility = Visibility.Collapsed };
+        public Extra(string tab) => Tab = tab;
+
+        public List<DeckAction> Steps => Box.IsChecked == true ? Form.ReadSteps() : new();
+        public string? Problem => Box.IsChecked == true && Form.Problem() is { } problem ? $"{Tab} : {problem}" : null;
+
+        public DeckButton? Read(string label)
+        {
+            if (Box.IsChecked != true) return null;
+            var button = new DeckButton { Label = $"{label} ({Tab.ToLowerInvariant()})", Steps = Form.ReadSteps() };
+            button.CopyActionFrom(Form.Read());
+            return button;
+        }
+    }
+
+    readonly Extra twice = new(DoubleTab), thrice = new(TripleTab);
+    Extra[] Extras => new[] { twice, thrice };
 
     public DeckButton Result => draft;
     /// <summary>La police, la taille et la couleur doivent être copiées sur tout le profil.</summary>
@@ -37,7 +56,7 @@ public partial class EditWindow : Window
         InitializeComponent();
         Native.DarkTitle(this);
         Native.KeepOnScreen(this);
-        savedSteps = Text(isNew ? new() : button.Steps.Concat(button.Double?.Steps ?? new()).ToList());
+        savedSteps = Text(isNew ? new() : button.Steps.Concat(button.Extras().SelectMany(e => e.Steps)).ToList());
         this.config = config;
         this.isNew = isNew;
         draft = button.Clone();
@@ -50,9 +69,10 @@ public partial class EditWindow : Window
         // Un bouton sans action propose directement la plus courante.
         if (draft.Action == ActionKind.None) draft.Action = ActionKind.Launch;
         Form.Load(draft, draft.Steps, config, false);
-        LoadDouble();
+        LoadExtra(twice, draft.Double);
+        LoadExtra(thrice, draft.Triple);
 
-        Sections.ItemsSource = new[] { ActionTab, DoubleTab, StyleTab };
+        Sections.ItemsSource = new[] { ActionTab, DoubleTab, TripleTab, StyleTab };
         Sections.SelectedIndex = 0;
         Fonts.ItemsSource = System.Windows.Media.Fonts.SystemFontFamilies.Select(f => f.Source).Distinct().Order(StringComparer.CurrentCultureIgnoreCase).ToList();
         Fonts.SelectedItem = draft.FontName == "" ? BaseFont : draft.FontName;
@@ -68,26 +88,29 @@ public partial class EditWindow : Window
         Loaded += (_, _) => { Activate(); LabelBox.Focus(); LabelBox.SelectAll(); };
     }
 
-    void LoadDouble()
+    void LoadExtra(Extra extra, DeckButton? saved)
     {
-        var second = draft.Double ?? new DeckButton { Action = ActionKind.Launch };
-        doubleForm.Load(second, second.Steps, config, false, canBeFolder: false);
-        doubleBox.IsChecked = draft.Double != null;
-        void Show() => doubleForm.Visibility = doubleBox.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        doubleBox.Click += (_, _) => { Error.Text = ""; Show(); };
-        doubleForm.Changed += () => Error.Text = "";
+        var button = saved ?? new DeckButton { Action = ActionKind.Launch };
+        extra.Form.Load(button, button.Steps, config, false, canBeFolder: false);
+        extra.Form.Changed += () => Error.Text = "";
+        extra.Box.Content = $"Lancer une autre action avec un {extra.Tab.ToLowerInvariant()}";
+        extra.Box.IsChecked = saved != null;
+        void Show() => extra.Form.Visibility = extra.Box.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        extra.Box.Click += (_, _) => { Error.Text = ""; Show(); };
         Show();
         var help = new TextBlock
         {
-            Text = "Un simple clic lance l'action de l'onglet « Action », après un court instant : RV Deck attend de voir si tu cliques une deuxième fois.",
+            Text = extra == twice
+                ? "Un simple clic lance l'action de l'onglet « Action », après un court instant : RV Deck attend de voir si tu cliques encore."
+                : "Avec un triple-clic, le simple clic et le double-clic attendent un court instant, au cas où tu cliques encore.",
             Style = (Style)FindResource("Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0)
         };
-        doubleSection.Content = new StackPanel { Children = { doubleBox, help, doubleForm } };
-        ((Grid)ActionSection.Parent).Children.Add(doubleSection);
+        extra.Section.Content = new StackPanel { Children = { extra.Box, help, extra.Form } };
+        ((Grid)ActionSection.Parent).Children.Add(extra.Section);
     }
 
-    /// <summary>Les étapes du simple clic et du double-clic.</summary>
-    List<DeckAction> ReadSteps() => Form.ReadSteps().Concat(doubleBox.IsChecked == true ? doubleForm.ReadSteps() : new()).ToList();
+    /// <summary>Toutes les étapes : simple clic, double-clic et triple-clic.</summary>
+    List<DeckAction> ReadSteps() => Form.ReadSteps().Concat(Extras.SelectMany(e => e.Steps)).ToList();
 
     void LoadIcons()
     {
@@ -111,9 +134,8 @@ public partial class EditWindow : Window
     void Section_Changed(object sender, SelectionChangedEventArgs e)
     {
         var style = Sections.SelectedItem as string == StyleTab;
-        var twice = Sections.SelectedItem as string == DoubleTab;
-        ActionSection.Visibility = style || twice ? Visibility.Collapsed : Visibility.Visible;
-        doubleSection.Visibility = twice ? Visibility.Visible : Visibility.Collapsed;
+        ActionSection.Visibility = Sections.SelectedItem as string == ActionTab ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var extra in Extras) extra.Section.Visibility = Sections.SelectedItem as string == extra.Tab ? Visibility.Visible : Visibility.Collapsed;
         StyleSection.Visibility = style ? Visibility.Visible : Visibility.Collapsed;
         if (style && Fonts.SelectedItem != null) Dispatcher.BeginInvoke(() => Fonts.ScrollIntoView(Fonts.SelectedItem), System.Windows.Threading.DispatcherPriority.Loaded);
     }
@@ -261,16 +283,11 @@ public partial class EditWindow : Window
     {
         Refresh();
         if (Form.Problem() is { } problem) { Sections.SelectedIndex = 0; Error.Text = problem; return; }
-        if (doubleBox.IsChecked == true && doubleForm.Problem() is { } second) { Sections.SelectedItem = DoubleTab; Error.Text = "Double-clic : " + second; return; }
+        if (Extras.FirstOrDefault(x => x.Problem != null) is { } wrong) { Sections.SelectedItem = wrong.Tab; Error.Text = wrong.Problem; return; }
         draft.Steps = Form.ReadSteps();
         // Un plugin Elgato affiche lui-même son titre sur la touche.
         if (isNew && draft.Label == "" && draft.Action != ActionKind.Elgato) draft.Label = Catalog.ShortName(draft, config);
-        draft.Double = null;
-        if (doubleBox.IsChecked == true)
-        {
-            draft.Double = new DeckButton { Label = draft.Label + " (double-clic)", Steps = doubleForm.ReadSteps() };
-            draft.Double.CopyActionFrom(doubleForm.Read());
-        }
+        (draft.Double, draft.Triple) = (twice.Read(draft.Label), thrice.Read(draft.Label));
         DialogResult = true;
     }
 }

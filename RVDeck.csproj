@@ -13,7 +13,7 @@
     <RootNamespace>RVDeck</RootNamespace>
     <Product>RV Deck</Product>
     <!-- Augmenter ce numéro suffit pour que GitHub compile et publie une nouvelle version -->
-    <Version>3.8.1</Version>
+    <Version>3.9.0</Version>
     <!-- Où chercher les mises à jour -->
     <UpdateUrl Condition="'$(UpdateUrl)' == ''">https://api.github.com/repos/Gougouts13/rvdeck/releases/latest</UpdateUrl>
     <ApplicationIcon>rvdeck.ico</ApplicationIcon>

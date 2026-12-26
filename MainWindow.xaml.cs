@@ -174,7 +174,9 @@ public partial class MainWindow : Window
         {
             key.Background = KeyFace.ParseBrush(data.Color);
             key.Content = KeyFace.Build(data);
-            key.ToolTip = data.Double is { } second ? "Double-clic : " + Catalog.Describe(second, config) : null;
+            var extras = new[] { ("Double-clic : ", data.Double), ("Triple-clic : ", data.Triple) }
+                .Where(e => e.Item2 != null).Select(e => e.Item1 + (e.Item2!.Action == ActionKind.Scenario ? $"scénario, {e.Item2.Steps.Count} étape{(e.Item2.Steps.Count > 1 ? "s" : "")}" : Catalog.Describe(e.Item2, config))).ToList();
+            key.ToolTip = extras.Count > 0 ? string.Join("\n", extras) : null;
         }
         var title = KeyFace.Title(data);
         AutomationProperties.SetName(key, data.IsEmpty ? $"Bouton {index + 1} vide" : title == "" ? $"Bouton {index + 1}" : title);
@@ -404,7 +406,7 @@ public partial class MainWindow : Window
     /// <summary>Demande confirmation avant de perdre un dossier rempli ou un scénario.</summary>
     bool MayLose(DeckButton button)
     {
-        var steps = button.Steps.Count + (button.Double?.Steps.Count ?? 0);
+        var steps = button.Steps.Count + button.Extras().Sum(e => e.Steps.Count);
         if (steps > 0) return Confirm($"Supprimer le scénario « {button.Label} » et ses étapes ({steps}) ?");
         var count = button.Folder?.AllButtons().Count(b => !b.IsEmpty) ?? 0;
         return count == 0 || Confirm($"Le dossier « {FolderName(button)} » contient {count} bouton{(count > 1 ? "s" : "")}. Le supprimer avec son contenu ?");
@@ -722,23 +724,27 @@ public partial class MainWindow : Window
 
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetDoubleClickTime();
 
-    /// <summary>Premiers clics en attente d'un éventuel deuxième.</summary>
-    readonly Dictionary<DeckButton, object> waiting = new();
+    /// <summary>Boutons déjà cliqués qui attendent peut-être un autre clic, et le nombre de clics reçus.</summary>
+    readonly Dictionary<DeckButton, (int Count, object Click)> waiting = new();
 
-    /// <summary>Clic ou double-clic. Un bouton sans deuxième action réagit tout de suite.</summary>
+    /// <summary>Clic, double-clic ou triple-clic. Un bouton qui n'a qu'une action réagit tout de suite.</summary>
     async Task ClickAsync(DeckButton button)
     {
-        if (button.Double is not { } second) { await PressAsync(button); return; }
+        var extras = button.Extras().ToList();
+        if (extras.Count == 0) { await PressAsync(button); return; }
         // Un clic arrête ce qui est en cours, sans attendre.
-        if (running.ContainsKey(second)) { await PressAsync(second); return; }
-        if (running.ContainsKey(button)) { await PressAsync(button); return; }
-        if (waiting.Remove(button)) { await PressAsync(second); return; }
+        if (extras.Prepend(button).FirstOrDefault(running.ContainsKey) is { } active) { await PressAsync(active); return; }
 
-        var click = waiting[button] = new object();
-        await Task.Delay((int)GetDoubleClickTime());
-        if (!waiting.TryGetValue(button, out var last) || last != click) return;
+        var count = waiting.TryGetValue(button, out var before) ? before.Count + 1 : 1;
+        if (count < (button.Triple != null ? 3 : 2))
+        {
+            var click = new object();
+            waiting[button] = (count, click);
+            await Task.Delay((int)GetDoubleClickTime());
+            if (!waiting.TryGetValue(button, out var last) || last.Click != click) return;
+        }
         waiting.Remove(button);
-        await PressAsync(button);
+        await PressAsync(count switch { 3 => button.Triple!, 2 => button.Double ?? button, _ => button });
     }
 
     async Task PressAsync(DeckButton button)

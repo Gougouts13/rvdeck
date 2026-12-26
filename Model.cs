@@ -72,9 +72,14 @@ public class DeckButton : DeckAction
 
     /// <summary>Deuxième action, lancée par un double-clic. Seuls l'action, les étapes et le nom servent.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DeckButton? Double { get; set; }
+    /// <summary>Troisième action, lancée par un triple-clic.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DeckButton? Triple { get; set; }
 
-    /// <summary>L'action du bouton, celle du double-clic et toutes leurs étapes.</summary>
-    public IEnumerable<DeckAction> AllActions() => Steps.Prepend(this).Concat(Double?.AllActions() ?? Enumerable.Empty<DeckAction>());
+    /// <summary>Les actions du double-clic et du triple-clic, si elles existent.</summary>
+    public IEnumerable<DeckButton> Extras() => new[] { Double, Triple }.OfType<DeckButton>();
+
+    /// <summary>L'action du bouton, celles du double-clic et du triple-clic, et toutes leurs étapes.</summary>
+    public IEnumerable<DeckAction> AllActions() => Steps.Prepend(this).Concat(Extras().SelectMany(e => e.AllActions()));
 
     [JsonIgnore] public bool IsEmpty => Action == ActionKind.None && Label == "" && Icon == "" && Image == "";
 
@@ -85,6 +90,7 @@ public class DeckButton : DeckAction
         copy.Values = new(Values);
         copy.Steps = Steps.Select(s => s.CloneAction()).ToList();
         copy.Double = Double?.Clone();
+        copy.Triple = Triple?.Clone();
         return copy;
     }
 
@@ -304,11 +310,12 @@ public static class Store
             button.FontSize = Math.Clamp(button.FontSize, 8, 32);
             button.Folder = button.Action == ActionKind.Folder ? button.Folder ?? new() : null;
             if (button.Folder != null) Normalize(button.Folder);
-            if (button.Double is { } second)
+            if (button.Double?.Action is ActionKind.None or ActionKind.Folder) button.Double = null;
+            if (button.Triple?.Action is ActionKind.None or ActionKind.Folder) button.Triple = null;
+            foreach (var extra in button.Extras())
             {
-                second.Steps ??= new();
-                (second.Double, second.Folder) = (null, null);
-                if (second.Action is ActionKind.None or ActionKind.Folder) button.Double = null;
+                extra.Steps ??= new();
+                (extra.Double, extra.Triple, extra.Folder) = (null, null, null);
             }
             foreach (var action in button.AllActions())
             {
