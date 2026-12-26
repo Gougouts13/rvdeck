@@ -41,6 +41,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        // Version à côté du nom, en haut de la fenêtre.
+        ((DockPanel)ProfileButton.Parent).Children.OfType<TextBlock>().First().Inlines.Add(
+            new System.Windows.Documents.Run("  " + AboutWindow.Version) { FontSize = 12, FontWeight = FontWeights.Normal, Foreground = (Brush)FindResource("Muted") });
         config = Store.Load(out var warning);
         ApplyMode();
         Topmost = config.Topmost;
@@ -844,7 +847,7 @@ public partial class MainWindow : Window
         StatusRow.Height = new GridLength(config.Mini ? 6 : 30);
         DeckBox.Margin = config.Mini ? new Thickness(6, 6, 6, 0) : new Thickness(10, 0, 10, 0);
         PagesRow.Margin = config.Mini ? new Thickness(8, 4, 4, 0) : new Thickness(16, 8, 16, 0);
-        MinWidth = config.Mini ? 200 : 480;
+        MinWidth = config.Mini ? 200 : 530;
         MinHeight = config.Mini ? 190 : 350;
         if (fullScreen) return;
         Width = Math.Max(MinWidth, config.Mini ? config.MiniWidth : config.Width);
