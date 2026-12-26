@@ -37,11 +37,12 @@ public static class KeyFace
         var root = new Grid();
         RenderOptions.SetBitmapScalingMode(root, BitmapScalingMode.HighQuality);
         if (fill)
-            root.Children.Add(new Border
-            {
-                CornerRadius = new CornerRadius(15), Margin = new Thickness(1.5),
-                Background = new ImageBrush(picture) { Stretch = Stretch.UniformToFill }
-            });
+        {
+            var brush = new ImageBrush(picture) { Stretch = Stretch.UniformToFill };
+            var back = new Border { CornerRadius = new CornerRadius(15), Margin = new Thickness(1.5), Background = brush };
+            if (b.Image != "") GifAnime.Play(back, Store.ImagePath(b.Image), frame => brush.ImageSource = frame);
+            root.Children.Add(back);
+        }
 
         var panel = new DockPanel { Margin = new Thickness(8), LastChildFill = !fill };
         root.Children.Add(panel);
@@ -60,9 +61,14 @@ public static class KeyFace
         }
         if (fill) return root;
 
-        panel.Children.Add(picture != null
-            ? new Image { Source = picture, MaxWidth = 62, MaxHeight = 62, Stretch = Stretch.Uniform }
-            : new TextBlock
+        if (picture != null)
+        {
+            var image = new Image { Source = picture, MaxWidth = 62, MaxHeight = 62, Stretch = Stretch.Uniform };
+            if (b.Image != "") GifAnime.Play(image, Store.ImagePath(b.Image), frame => image.Source = frame);
+            panel.Children.Add(image);
+        }
+        else
+            panel.Children.Add(new TextBlock
             {
                 Text = b.Icon != "" ? b.Icon : Catalog.Glyph(b), FontFamily = Glyphs, FontSize = 40,
                 Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center,
@@ -97,7 +103,8 @@ public static class KeyFace
             image.Freeze();
             return image;
         }
-        catch (Exception e) when (e is IOException or NotSupportedException or FileFormatException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception e) when (e is IOException or NotSupportedException or FileFormatException or UnauthorizedAccessException or ArgumentException
+            or OverflowException or System.Runtime.InteropServices.COMException)
         {
             return null;
         }
