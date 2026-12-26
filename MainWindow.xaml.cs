@@ -139,7 +139,7 @@ public partial class MainWindow : Window
         var data = CurrentPage.Buttons[index];
         var key = new Button { Style = (Style)FindResource("DeckKey") };
         Paint(key, index);
-        key.Click += async (_, _) => { if (data.IsEmpty) Edit(index); else await PressAsync(data); };
+        key.Click += async (_, _) => { if (data.IsEmpty) Edit(index); else await ClickAsync(data); };
         key.MouseRightButtonUp += (_, e) => { e.Handled = true; ShowKeyMenu(key, index); };
         MakeDraggable(key, () => !data.IsEmpty, KeyFormat, () => CurrentPage.Id + "|" + index);
         key.DragOver += (_, e) =>
@@ -171,6 +171,7 @@ public partial class MainWindow : Window
         {
             key.Background = KeyFace.ParseBrush(data.Color);
             key.Content = KeyFace.Build(data);
+            key.ToolTip = data.Double is { } second ? "Double-clic : " + Catalog.Describe(second, config) : null;
         }
         var title = KeyFace.Title(data);
         AutomationProperties.SetName(key, data.IsEmpty ? $"Bouton {index + 1} vide" : title == "" ? $"Bouton {index + 1}" : title);
@@ -400,8 +401,8 @@ public partial class MainWindow : Window
     /// <summary>Demande confirmation avant de perdre un dossier rempli ou un scénario.</summary>
     bool MayLose(DeckButton button)
     {
-        if (button.Action == ActionKind.Scenario && button.Steps.Count > 0)
-            return Confirm($"Supprimer le scénario « {button.Label} » et ses étapes ({button.Steps.Count}) ?");
+        var steps = button.Steps.Count + (button.Double?.Steps.Count ?? 0);
+        if (steps > 0) return Confirm($"Supprimer le scénario « {button.Label} » et ses étapes ({steps}) ?");
         var count = button.Folder?.AllButtons().Count(b => !b.IsEmpty) ?? 0;
         return count == 0 || Confirm($"Le dossier « {FolderName(button)} » contient {count} bouton{(count > 1 ? "s" : "")}. Le supprimer avec son contenu ?");
     }
@@ -715,6 +716,27 @@ public partial class MainWindow : Window
     }
 
     // ---- Exécution ----
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetDoubleClickTime();
+
+    /// <summary>Premiers clics en attente d'un éventuel deuxième.</summary>
+    readonly Dictionary<DeckButton, object> waiting = new();
+
+    /// <summary>Clic ou double-clic. Un bouton sans deuxième action réagit tout de suite.</summary>
+    async Task ClickAsync(DeckButton button)
+    {
+        if (button.Double is not { } second) { await PressAsync(button); return; }
+        // Un clic arrête ce qui est en cours, sans attendre.
+        if (running.ContainsKey(second)) { await PressAsync(second); return; }
+        if (running.ContainsKey(button)) { await PressAsync(button); return; }
+        if (waiting.Remove(button)) { await PressAsync(second); return; }
+
+        var click = waiting[button] = new object();
+        await Task.Delay((int)GetDoubleClickTime());
+        if (!waiting.TryGetValue(button, out var last) || last != click) return;
+        waiting.Remove(button);
+        await PressAsync(button);
+    }
 
     async Task PressAsync(DeckButton button)
     {

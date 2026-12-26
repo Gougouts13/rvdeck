@@ -41,10 +41,10 @@ public partial class ActionForm : UserControl
 
     ActionKind Kind => (Kinds.SelectedItem as KindInfo)?.Kind ?? ActionKind.None;
 
-    public void Load(DeckAction a, IEnumerable<DeckAction> scenario, DeckConfig config, bool isStep)
+    public void Load(DeckAction a, IEnumerable<DeckAction> scenario, DeckConfig config, bool isStep, bool canBeFolder = true)
     {
         this.config = config;
-        List<KindInfo> Choices(bool step) => Catalog.Kinds.Where(k => (step ? k.Kind is not (ActionKind.Scenario or ActionKind.Folder) : k.Kind != ActionKind.Delay)
+        List<KindInfo> Choices(bool step) => Catalog.Kinds.Where(k => (step ? k.Kind is not (ActionKind.Scenario or ActionKind.Folder) : k.Kind != ActionKind.Delay && (canBeFolder || k.Kind != ActionKind.Folder))
             && (k.Kind != ActionKind.Elgato || Elgato.All.Count > 0 || a.Action == ActionKind.Elgato)).ToList();
         Kinds.ItemsSource = Choices(isStep);
         StepKinds.ItemsSource = Choices(true);

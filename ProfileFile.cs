@@ -55,6 +55,6 @@ public static class ProfileFile
     }
 
     /// <summary>Nombre d'actions dont le plugin n'est pas installé sur ce PC.</summary>
-    public static int MissingPlugins(DeckProfile profile) => profile.AllButtons().SelectMany(b => b.Steps.Prepend(b))
+    public static int MissingPlugins(DeckProfile profile) => profile.AllButtons().SelectMany(b => b.AllActions())
         .Count(a => (a.Action == ActionKind.Plugin && Plugins.Find(a.Target) == null) || (a.Action == ActionKind.Elgato && Elgato.Find(a.Target) == null));
 }

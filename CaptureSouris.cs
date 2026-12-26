@@ -116,6 +116,8 @@ public sealed class CaptureSouris
         keyWasDown = down;
 
         if (panel.Visibility != Visibility.Visible) { Cancel(); return; }
+        // l'autre onglet (action ou double-clic) a son propre panneau : seul celui qu'on voit enregistre
+        if (captureAt == 0 && !panel.IsVisible) return;
         bool finished = false;
         if (captureAt != 0)
         {

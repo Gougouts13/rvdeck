@@ -70,6 +70,12 @@ public class DeckButton : DeckAction
     /// <summary>Écran ouvert par un bouton « Dossier de boutons ».</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DeckPage? Folder { get; set; }
 
+    /// <summary>Deuxième action, lancée par un double-clic. Seuls l'action, les étapes et le nom servent.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DeckButton? Double { get; set; }
+
+    /// <summary>L'action du bouton, celle du double-clic et toutes leurs étapes.</summary>
+    public IEnumerable<DeckAction> AllActions() => Steps.Prepend(this).Concat(Double?.AllActions() ?? Enumerable.Empty<DeckAction>());
+
     [JsonIgnore] public bool IsEmpty => Action == ActionKind.None && Label == "" && Icon == "" && Image == "";
 
     /// <summary>Copie des réglages ; un dossier garde le même contenu. Voir Duplicate pour une copie indépendante.</summary>
@@ -78,6 +84,7 @@ public class DeckButton : DeckAction
         var copy = (DeckButton)MemberwiseClone();
         copy.Values = new(Values);
         copy.Steps = Steps.Select(s => s.CloneAction()).ToList();
+        copy.Double = Double?.Clone();
         return copy;
     }
 
@@ -85,7 +92,7 @@ public class DeckButton : DeckAction
     public DeckButton Duplicate()
     {
         var copy = Clone();
-        foreach (var action in copy.Steps.Prepend(copy))
+        foreach (var action in copy.AllActions())
             if (action.Context != "") action.Context = Elgato.CopyContext(action.Context);
         if (Folder != null) copy.Folder = new DeckPage { Name = Folder.Name, Buttons = Folder.Buttons.Select(b => b.Duplicate()).ToList() };
         return copy;
@@ -138,7 +145,7 @@ public class DeckProfile
         {
             copy.Pages.Add(new DeckPage { Id = ids[page.Id], Name = page.Name, Buttons = page.Buttons.Select(b => b.Duplicate()).ToList() });
         }
-        foreach (var action in copy.AllButtons().SelectMany(b => b.Steps.Prepend(b)))
+        foreach (var action in copy.AllButtons().SelectMany(b => b.AllActions()))
             if (action.Action == ActionKind.Page && ids.TryGetValue(action.Target, out var id)) action.Target = id;
         return copy;
     }
@@ -297,7 +304,13 @@ public static class Store
             button.FontSize = Math.Clamp(button.FontSize, 8, 32);
             button.Folder = button.Action == ActionKind.Folder ? button.Folder ?? new() : null;
             if (button.Folder != null) Normalize(button.Folder);
-            foreach (var action in button.Steps.Prepend(button))
+            if (button.Double is { } second)
+            {
+                second.Steps ??= new();
+                (second.Double, second.Folder) = (null, null);
+                if (second.Action is ActionKind.None or ActionKind.Folder) button.Double = null;
+            }
+            foreach (var action in button.AllActions())
             {
                 action.Values ??= new();
                 // En version 1, le volume faisait partie des commandes multimédias.

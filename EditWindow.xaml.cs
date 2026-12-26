@@ -15,13 +15,18 @@ public partial class EditWindow : Window
         public ImageSource? Picture => Image == "" ? null : picture ??= KeyFace.LoadImage(Store.ImagePath(Image));
     }
 
-    const string ActionTab = "Action", StyleTab = "Personnalisation", BaseFont = "Segoe UI";
+    const string ActionTab = "Action", DoubleTab = "Double-clic", StyleTab = "Personnalisation", BaseFont = "Segoe UI";
 
     readonly DeckConfig config;
     readonly bool isNew, ready;
     readonly DeckButton draft;
     /// <summary>Étapes déjà enregistrées, pour savoir s'il y en a de nouvelles à la fermeture.</summary>
     readonly string savedSteps;
+
+    // Onglet « Double-clic » : une deuxième action, facultative.
+    readonly ActionForm doubleForm = new() { Margin = new Thickness(0, 14, 0, 0) };
+    readonly CheckBox doubleBox = new() { Content = "Lancer une autre action avec un double-clic" };
+    readonly ScrollViewer doubleSection = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Visibility = Visibility.Collapsed };
 
     public DeckButton Result => draft;
     /// <summary>La police, la taille et la couleur doivent être copiées sur tout le profil.</summary>
@@ -32,7 +37,7 @@ public partial class EditWindow : Window
         InitializeComponent();
         Native.DarkTitle(this);
         Native.KeepOnScreen(this);
-        savedSteps = Text(isNew ? new() : button.Steps);
+        savedSteps = Text(isNew ? new() : button.Steps.Concat(button.Double?.Steps ?? new()).ToList());
         this.config = config;
         this.isNew = isNew;
         draft = button.Clone();
@@ -45,8 +50,9 @@ public partial class EditWindow : Window
         // Un bouton sans action propose directement la plus courante.
         if (draft.Action == ActionKind.None) draft.Action = ActionKind.Launch;
         Form.Load(draft, draft.Steps, config, false);
+        LoadDouble();
 
-        Sections.ItemsSource = new[] { ActionTab, StyleTab };
+        Sections.ItemsSource = new[] { ActionTab, DoubleTab, StyleTab };
         Sections.SelectedIndex = 0;
         Fonts.ItemsSource = System.Windows.Media.Fonts.SystemFontFamilies.Select(f => f.Source).Distinct().Order(StringComparer.CurrentCultureIgnoreCase).ToList();
         Fonts.SelectedItem = draft.FontName == "" ? BaseFont : draft.FontName;
@@ -61,6 +67,27 @@ public partial class EditWindow : Window
         Refresh();
         Loaded += (_, _) => { Activate(); LabelBox.Focus(); LabelBox.SelectAll(); };
     }
+
+    void LoadDouble()
+    {
+        var second = draft.Double ?? new DeckButton { Action = ActionKind.Launch };
+        doubleForm.Load(second, second.Steps, config, false, canBeFolder: false);
+        doubleBox.IsChecked = draft.Double != null;
+        void Show() => doubleForm.Visibility = doubleBox.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        doubleBox.Click += (_, _) => { Error.Text = ""; Show(); };
+        doubleForm.Changed += () => Error.Text = "";
+        Show();
+        var help = new TextBlock
+        {
+            Text = "Un simple clic lance l'action de l'onglet « Action », après un court instant : RV Deck attend de voir si tu cliques une deuxième fois.",
+            Style = (Style)FindResource("Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0)
+        };
+        doubleSection.Content = new StackPanel { Children = { doubleBox, help, doubleForm } };
+        ((Grid)ActionSection.Parent).Children.Add(doubleSection);
+    }
+
+    /// <summary>Les étapes du simple clic et du double-clic.</summary>
+    List<DeckAction> ReadSteps() => Form.ReadSteps().Concat(doubleBox.IsChecked == true ? doubleForm.ReadSteps() : new()).ToList();
 
     void LoadIcons()
     {
@@ -84,7 +111,9 @@ public partial class EditWindow : Window
     void Section_Changed(object sender, SelectionChangedEventArgs e)
     {
         var style = Sections.SelectedItem as string == StyleTab;
-        ActionSection.Visibility = style ? Visibility.Collapsed : Visibility.Visible;
+        var twice = Sections.SelectedItem as string == DoubleTab;
+        ActionSection.Visibility = style || twice ? Visibility.Collapsed : Visibility.Visible;
+        doubleSection.Visibility = twice ? Visibility.Visible : Visibility.Collapsed;
         StyleSection.Visibility = style ? Visibility.Visible : Visibility.Collapsed;
         if (style && Fonts.SelectedItem != null) Dispatcher.BeginInvoke(() => Fonts.ScrollIntoView(Fonts.SelectedItem), System.Windows.Threading.DispatcherPriority.Loaded);
     }
@@ -219,7 +248,7 @@ public partial class EditWindow : Window
     {
         base.OnClosing(e);
         if (e.Cancel || DialogResult == true) return;
-        var steps = Form.ReadSteps();
+        var steps = ReadSteps();
         if (steps.Count == 0 || Text(steps) == savedSteps) return;
         var answer = MessageBox.Show(this, $"Enregistrer ce scénario ({steps.Count} étape{(steps.Count > 1 ? "s" : "")}) avant de fermer ?", "RV Deck",
             MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Yes);
@@ -232,9 +261,16 @@ public partial class EditWindow : Window
     {
         Refresh();
         if (Form.Problem() is { } problem) { Sections.SelectedIndex = 0; Error.Text = problem; return; }
+        if (doubleBox.IsChecked == true && doubleForm.Problem() is { } second) { Sections.SelectedItem = DoubleTab; Error.Text = "Double-clic : " + second; return; }
         draft.Steps = Form.ReadSteps();
         // Un plugin Elgato affiche lui-même son titre sur la touche.
         if (isNew && draft.Label == "" && draft.Action != ActionKind.Elgato) draft.Label = Catalog.ShortName(draft, config);
+        draft.Double = null;
+        if (doubleBox.IsChecked == true)
+        {
+            draft.Double = new DeckButton { Label = draft.Label + " (double-clic)", Steps = doubleForm.ReadSteps() };
+            draft.Double.CopyActionFrom(doubleForm.Read());
+        }
         DialogResult = true;
     }
 }
