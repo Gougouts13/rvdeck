@@ -163,7 +163,7 @@ public class DeckConfig
 {
     public List<DeckProfile> Profiles { get; set; } = new();
     public int CurrentProfile { get; set; }
-    /// <summary>Version des réglages ; 0 = avant les 16 boutons par page.</summary>
+    /// <summary>Version des réglages ; 0 = 12 boutons par page, 1 = 16, 2 = 15.</summary>
     public int Format { get; set; }
     public bool Topmost { get; set; } = true;
     public bool ShowLibrary { get; set; } = true;
@@ -171,11 +171,11 @@ public class DeckConfig
     public double? Left { get; set; }
     public double? Top { get; set; }
     public double Width { get; set; } = Store.DefaultWidth;
-    public double Height { get; set; } = 736;
+    public double Height { get; set; } = 590;
     /// <summary>Affichage réduit aux boutons et aux pages.</summary>
     public bool Mini { get; set; }
-    public double MiniWidth { get; set; } = 340;
-    public double MiniHeight { get; set; } = 398;
+    public double MiniWidth { get; set; } = 422;
+    public double MiniHeight { get; set; } = 316;
     /// <summary>Jour de la dernière recherche de mise à jour.</summary>
     public string LastUpdateCheck { get; set; } = "";
     /// <summary>Touches affichées sur un appareil Android branché en USB.</summary>
@@ -193,8 +193,8 @@ public class DeckConfig
 
 public static class Store
 {
-    public const int ButtonsPerPage = 16;
-    public const double LibraryWidth = 216, DefaultWidth = 620 + LibraryWidth;
+    public const int ButtonsPerPage = 15;
+    public const double LibraryWidth = 216, DefaultWidth = 770 + LibraryWidth;
     public const string DefaultColor = "#2A303B", DefaultFontColor = "#FFFFFF";
     public const double DefaultFontSize = 13;
 
@@ -257,29 +257,50 @@ public static class Store
         config.CurrentPage = null;
         if (config.Profiles.Count == 0) config.Profiles.Add(NewProfile("Principal"));
         foreach (var profile in config.Profiles) Normalize(profile);
-        if (config.Format == 0) UpgradeTo16(config);
+        if (config.Format < 2) UpgradeTo15(config);
         config.CurrentProfile = Math.Clamp(config.CurrentProfile, 0, config.Profiles.Count - 1);
         config.DeckBrightness = Math.Clamp(config.DeckBrightness, 0.25, 1);
         return config;
     }
 
-    /// <summary>Première ouverture avec 16 boutons par page.</summary>
-    static void UpgradeTo16(DeckConfig config)
+    /// <summary>Première ouverture avec 15 boutons par page ; les réglages viennent de pages de 12 (format 0) ou de 16 (format 1).</summary>
+    static void UpgradeTo15(DeckConfig config)
     {
-        if (File.Exists(ConfigPath)) File.Copy(ConfigPath, Path.Combine(DataDir, "config-12-boutons.json"), true);
-        config.Format = 1;
-        // La fenêtre gagne une rangée, pour que les touches gardent leur taille.
-        var screen = System.Windows.SystemParameters.WorkArea.Height;
-        double Taller(double height, double width, double other) =>
-            Math.Max(height, Math.Min(screen, height + Math.Max(0, Math.Min(width / 4, (height - other) / 3))));
-        config.Height = Taller(config.Height, config.Width - (config.ShowLibrary ? LibraryWidth : 0) - 20, 126);
-        config.MiniHeight = Taller(config.MiniHeight, config.MiniWidth - 12, 60);
-        var bottom = System.Windows.SystemParameters.VirtualScreenTop + System.Windows.SystemParameters.VirtualScreenHeight;
-        if (config.Top is double top) config.Top = Math.Max(System.Windows.SystemParameters.VirtualScreenTop, Math.Min(top, bottom - 48 - (config.Mini ? config.MiniHeight : config.Height)));
+        if (File.Exists(ConfigPath)) File.Copy(ConfigPath, Path.Combine(DataDir, "config-avant-15-boutons.json"), true);
+        var rows = config.Format == 0 ? 3 : 4;
+        // La fenêtre gagne une colonne et garde trois rangées, pour que les touches gardent leur taille.
+        (double, double) Resize(double width, double height, double aside, double above)
+        {
+            var key = Math.Max(0, Math.Min((width - aside) / 4, (height - above) / rows));
+            return (Math.Max(width, Math.Min(System.Windows.SystemParameters.WorkArea.Width, width + key)), height - (rows - 3) * key);
+        }
+        (config.Width, config.Height) = Resize(config.Width, config.Height, (config.ShowLibrary ? LibraryWidth : 0) + 20, 126);
+        (config.MiniWidth, config.MiniHeight) = Resize(config.MiniWidth, config.MiniHeight, 12, 60);
+        var right = System.Windows.SystemParameters.VirtualScreenLeft + System.Windows.SystemParameters.VirtualScreenWidth;
+        if (config.Left is double left) config.Left = Math.Max(System.Windows.SystemParameters.VirtualScreenLeft, Math.Min(left, right - (config.Mini ? config.MiniWidth : config.Width)));
         // Un scénario qui clique à des endroits précis compte sur la taille actuelle des fenêtres : on n'y touche pas.
-        foreach (var button in config.Profiles.SelectMany(p => p.AllButtons()).SelectMany(b => b.Extras().Prepend(b)))
-            if (button.Steps.Any(s => s.Action == ActionKind.Mouse))
-                foreach (var step in button.Steps) step.Windowed = true;
+        if (config.Format == 0)
+            foreach (var button in config.Profiles.SelectMany(p => p.AllButtons()).SelectMany(b => b.Extras().Prepend(b)))
+                if (button.Steps.Any(s => s.Action == ActionKind.Mouse))
+                    foreach (var step in button.Steps) step.Windowed = true;
+        config.Format = 2;
+    }
+
+    /// <summary>
+    /// Passe une page de 4 colonnes (12 ou 16 boutons) à 5 colonnes : chaque bouton garde sa place,
+    /// la quatrième rangée va dans la nouvelle colonne. Renvoie les boutons qui ne tiennent plus.
+    /// </summary>
+    static List<DeckButton> ToFiveColumns(DeckPage page)
+    {
+        var old = page.Buttons;
+        page.Buttons = Enumerable.Range(0, ButtonsPerPage).Select(i => i % 5 < 4 ? old[i / 5 * 4 + i % 5] : new DeckButton()).ToList();
+        var left = new List<DeckButton>();
+        foreach (var button in old.Skip(12).Where(b => !b.IsEmpty))
+        {
+            var free = new[] { 4, 9, 14 }.Concat(Enumerable.Range(0, ButtonsPerPage)).Where(i => page.Buttons[i].IsEmpty).DefaultIfEmpty(-1).First();
+            if (free >= 0) page.Buttons[free] = button; else left.Add(button);
+        }
+        return left;
     }
 
     public static void Save(DeckConfig config)
@@ -315,7 +336,7 @@ public static class Store
     public static DeckPage NewPage(string name)
     {
         var page = new DeckPage { Name = name };
-        Normalize(page);
+        Normalize(page, new());
         return page;
     }
 
@@ -325,11 +346,19 @@ public static class Store
     {
         profile.Pages ??= new();
         if (profile.Pages.Count == 0) profile.Pages.Add(NewPage("Accueil"));
-        foreach (var page in profile.Pages) Normalize(page);
+        var left = new List<DeckButton>();
+        foreach (var page in profile.Pages) Normalize(page, left);
+        foreach (var group in left.Chunk(ButtonsPerPage))
+        {
+            var more = NewPage("Suite");
+            for (int i = 0; i < group.Length; i++) more.Buttons[i] = group[i];
+            profile.Pages.Add(more);
+        }
         profile.CurrentPage = Math.Clamp(profile.CurrentPage, 0, profile.Pages.Count - 1);
     }
 
-    static void Normalize(DeckPage page)
+    /// <param name="left">Reçoit les boutons d'une ancienne page pleine de 16 qui n'ont plus de place.</param>
+    static void Normalize(DeckPage page, List<DeckButton> left)
     {
         page.Buttons ??= new();
         for (int i = 0; i < page.Buttons.Count; i++)
@@ -338,7 +367,7 @@ public static class Store
             button.Steps ??= new();
             button.FontSize = Math.Clamp(button.FontSize, 8, 32);
             button.Folder = button.Action == ActionKind.Folder ? button.Folder ?? new() : null;
-            if (button.Folder != null) Normalize(button.Folder);
+            if (button.Folder != null) Normalize(button.Folder, left);
             if (button.Double?.Action is ActionKind.None or ActionKind.Folder) button.Double = null;
             if (button.Triple?.Action is ActionKind.None or ActionKind.Folder) button.Triple = null;
             foreach (var extra in button.Extras())
@@ -355,6 +384,7 @@ public static class Store
                 if (volume != null) (action.Action, action.Target, action.Amount) = (ActionKind.Volume, volume, 5);
             }
         }
+        if (page.Buttons.Count is 12 or 16) left.AddRange(ToFiveColumns(page));
         while (page.Buttons.Count < ButtonsPerPage) page.Buttons.Add(new());
         if (page.Buttons.Count > ButtonsPerPage)
             page.Buttons.RemoveRange(ButtonsPerPage, page.Buttons.Count - ButtonsPerPage);
@@ -374,15 +404,15 @@ public static class Store
         home.Buttons[1] = new() { Label = "Bloc-notes", Action = ActionKind.Launch, Target = Path.Combine(windows, "System32", "notepad.exe") };
         home.Buttons[2] = new() { Label = "Calculatrice", Action = ActionKind.Launch, Target = Path.Combine(windows, "System32", "calc.exe") };
         home.Buttons[3] = new() { Label = "Google", Action = ActionKind.Web, Target = "https://www.google.fr", Color = "#1F5FBF" };
-        home.Buttons[4] = Media("Précédent", "prev");
-        home.Buttons[5] = Media("Lecture / Pause", "play");
-        home.Buttons[6] = Media("Suivant", "next");
-        home.Buttons[7] = new() { Label = "Capture", Action = ActionKind.Hotkey, Key = 0x53, Shift = true, Win = true, Icon = "\uE722", Color = "#1E7F63" };
-        home.Buttons[8] = Volume("Volume -", "down");
-        home.Buttons[9] = Volume("Muet", "mute");
-        home.Buttons[10] = Volume("Volume +", "up");
-        home.Buttons[11] = new() { Label = "Page 2", Action = ActionKind.Page, Target = second.Id };
-        second.Buttons[11] = new() { Label = "Accueil", Action = ActionKind.Page, Target = home.Id, Icon = "\uE80F" };
-        return new DeckConfig { Format = 1, Profiles = { new DeckProfile { Name = "Principal", Pages = { home, second } } } };
+        home.Buttons[5] = Media("Précédent", "prev");
+        home.Buttons[6] = Media("Lecture / Pause", "play");
+        home.Buttons[7] = Media("Suivant", "next");
+        home.Buttons[4] = new() { Label = "Capture", Action = ActionKind.Hotkey, Key = 0x53, Shift = true, Win = true, Icon = "\uE722", Color = "#1E7F63" };
+        home.Buttons[10] = Volume("Volume -", "down");
+        home.Buttons[11] = Volume("Muet", "mute");
+        home.Buttons[12] = Volume("Volume +", "up");
+        home.Buttons[14] = new() { Label = "Page 2", Action = ActionKind.Page, Target = second.Id };
+        second.Buttons[14] = new() { Label = "Accueil", Action = ActionKind.Page, Target = home.Id, Icon = "\uE80F" };
+        return new DeckConfig { Format = 2, Profiles = { new DeckProfile { Name = "Principal", Pages = { home, second } } } };
     }
 }

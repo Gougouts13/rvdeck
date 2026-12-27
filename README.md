@@ -1,6 +1,6 @@
 # RV Deck
 
-Un deck de 16 boutons pour Windows, dans l'esprit d'un Stream Deck, sans matériel.
+Un deck de 15 boutons pour Windows, dans l'esprit d'un Stream Deck, sans matériel.
 
 - Ouvrir un site, un programme, un fichier ou un dossier ; fermer une application
 - Raccourcis clavier, texte, souris, volume, musique, luminosité

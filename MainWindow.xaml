@@ -41,7 +41,7 @@
 
       <Border Grid.Row="1" Grid.RowSpan="2" Background="Transparent" MouseLeftButtonDown="Back_MouseDown" MouseRightButtonUp="Back_RightClick"/>
       <Viewbox x:Name="DeckBox" Grid.Row="1" Margin="10,0">
-        <UniformGrid x:Name="Deck" Rows="4" Columns="4" Background="Transparent" MouseWheel="Deck_MouseWheel"/>
+        <UniformGrid x:Name="Deck" Rows="3" Columns="5" Background="Transparent" MouseWheel="Deck_MouseWheel"/>
       </Viewbox>
       <Border x:Name="MiniMessage" Grid.Row="1" Visibility="Collapsed" VerticalAlignment="Bottom" Background="{StaticResource Panel}" BorderBrush="{StaticResource Accent}"
               BorderThickness="1" CornerRadius="6" Padding="8,5" Margin="8,0" IsHitTestVisible="False">
@@ -61,7 +61,7 @@
         <Button x:Name="FullButton" DockPanel.Dock="Right" Visibility="Collapsed" Style="{StaticResource Glyph}" Content="&#xE923;" Click="Mini_Click"
                 ToolTip="Revenir à l'affichage complet" AutomationProperties.Name="Affichage complet"/>
         <Button x:Name="AddPageButton" DockPanel.Dock="Right" Style="{StaticResource Flat}" Focusable="False" VerticalAlignment="Top"
-                Padding="11,7" Content="+ Page" Click="AddPage_Click" ToolTip="Ajouter une page de 16 boutons"/>
+                Padding="11,7" Content="+ Page" Click="AddPage_Click" ToolTip="Ajouter une page de 15 boutons"/>
         <ScrollViewer x:Name="PagesScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
                       PreviewMouseWheel="Pages_MouseWheel">
           <StackPanel x:Name="Pages" Orientation="Horizontal"/>

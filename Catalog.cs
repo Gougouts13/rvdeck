@@ -26,7 +26,7 @@ public static class Catalog
         new(ActionKind.Volume, "Volume", "\uE995", "#B4541A", "Règle le son du PC"),
         new(ActionKind.Media, "Musique", "\uE768", "#6B3FA0", "Lecture, pause, morceau suivant"),
         new(ActionKind.Brightness, "Luminosité", "\uE706", "#8A6A00", "Règle la luminosité de l'écran"),
-        new(ActionKind.Folder, "Dossier de boutons", "\uF12B", "#8A5A12", "Ouvre un nouvel écran de 16 boutons"),
+        new(ActionKind.Folder, "Dossier de boutons", "\uF12B", "#8A5A12", "Ouvre un nouvel écran de 15 boutons"),
         new(ActionKind.Page, "Page", "\uE8B7", Store.DefaultColor, "Va à une autre page"),
         new(ActionKind.Profile, "Profil", "\uE77B", "#4B4FC4", "Change de profil"),
         new(ActionKind.Scenario, "Scénario", "\uE8FD", "#A8367A", "Enchaîne plusieurs étapes"),

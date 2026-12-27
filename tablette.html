@@ -53,7 +53,7 @@ function connect(){
 const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove('on'),4000)}
 function size(){
-  const w=deck.clientWidth,h=deck.clientHeight,c=4,r=4,g=Math.max(6,Math.round(Math.min(w,h)*.02));
+  const w=deck.clientWidth,h=deck.clientHeight,wide=w>=h,c=wide?5:3,r=wide?3:5,g=Math.max(6,Math.round(Math.min(w,h)*.02));
   const s=Math.floor(Math.min((w-g*(c+1))/c,(h-g*(r+1))/r));
   deck.style.setProperty('--g',g+'px');deck.style.setProperty('--s',s+'px');deck.style.gridTemplateColumns=`repeat(${c},${s}px)`;
 }
