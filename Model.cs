@@ -25,6 +25,8 @@ public class DeckAction
     /// <summary>Remet la souris où elle était après l'action.</summary>
     public bool Return { get; set; }
     public bool Force { get; set; }
+    /// <summary>Programme ou site : garder la taille habituelle de la fenêtre au lieu de l'agrandir.</summary>
+    public bool Windowed { get; set; }
     public int Key { get; set; }
     public bool Ctrl { get; set; }
     public bool Alt { get; set; }
@@ -35,7 +37,7 @@ public class DeckAction
 
     public void CopyActionFrom(DeckAction other)
     {
-        (Action, Target, Args, Amount, Force) = (other.Action, other.Target, other.Args, other.Amount, other.Force);
+        (Action, Target, Args, Amount, Force, Windowed) = (other.Action, other.Target, other.Args, other.Amount, other.Force, other.Windowed);
         (Key, Ctrl, Alt, Shift, Win) = (other.Key, other.Ctrl, other.Alt, other.Shift, other.Win);
         (OpenWith, Context) = (other.OpenWith, other.Context);
         (X, Y, Return) = (other.X, other.Y, other.Return);
@@ -161,17 +163,19 @@ public class DeckConfig
 {
     public List<DeckProfile> Profiles { get; set; } = new();
     public int CurrentProfile { get; set; }
+    /// <summary>Version des réglages ; 0 = avant les 16 boutons par page.</summary>
+    public int Format { get; set; }
     public bool Topmost { get; set; } = true;
     public bool ShowLibrary { get; set; } = true;
     public double DeckBrightness { get; set; } = 1;
     public double? Left { get; set; }
     public double? Top { get; set; }
     public double Width { get; set; } = Store.DefaultWidth;
-    public double Height { get; set; } = 590;
+    public double Height { get; set; } = 736;
     /// <summary>Affichage réduit aux boutons et aux pages.</summary>
     public bool Mini { get; set; }
     public double MiniWidth { get; set; } = 340;
-    public double MiniHeight { get; set; } = 316;
+    public double MiniHeight { get; set; } = 398;
     /// <summary>Jour de la dernière recherche de mise à jour.</summary>
     public string LastUpdateCheck { get; set; } = "";
     /// <summary>Touches affichées sur un appareil Android branché en USB.</summary>
@@ -189,7 +193,7 @@ public class DeckConfig
 
 public static class Store
 {
-    public const int ButtonsPerPage = 12;
+    public const int ButtonsPerPage = 16;
     public const double LibraryWidth = 216, DefaultWidth = 620 + LibraryWidth;
     public const string DefaultColor = "#2A303B", DefaultFontColor = "#FFFFFF";
     public const double DefaultFontSize = 13;
@@ -253,9 +257,29 @@ public static class Store
         config.CurrentPage = null;
         if (config.Profiles.Count == 0) config.Profiles.Add(NewProfile("Principal"));
         foreach (var profile in config.Profiles) Normalize(profile);
+        if (config.Format == 0) UpgradeTo16(config);
         config.CurrentProfile = Math.Clamp(config.CurrentProfile, 0, config.Profiles.Count - 1);
         config.DeckBrightness = Math.Clamp(config.DeckBrightness, 0.25, 1);
         return config;
+    }
+
+    /// <summary>Première ouverture avec 16 boutons par page.</summary>
+    static void UpgradeTo16(DeckConfig config)
+    {
+        if (File.Exists(ConfigPath)) File.Copy(ConfigPath, Path.Combine(DataDir, "config-12-boutons.json"), true);
+        config.Format = 1;
+        // La fenêtre gagne une rangée, pour que les touches gardent leur taille.
+        var screen = System.Windows.SystemParameters.WorkArea.Height;
+        double Taller(double height, double width, double other) =>
+            Math.Max(height, Math.Min(screen, height + Math.Max(0, Math.Min(width / 4, (height - other) / 3))));
+        config.Height = Taller(config.Height, config.Width - (config.ShowLibrary ? LibraryWidth : 0) - 20, 126);
+        config.MiniHeight = Taller(config.MiniHeight, config.MiniWidth - 12, 60);
+        var bottom = System.Windows.SystemParameters.VirtualScreenTop + System.Windows.SystemParameters.VirtualScreenHeight;
+        if (config.Top is double top) config.Top = Math.Max(System.Windows.SystemParameters.VirtualScreenTop, Math.Min(top, bottom - 48 - (config.Mini ? config.MiniHeight : config.Height)));
+        // Un scénario qui clique à des endroits précis compte sur la taille actuelle des fenêtres : on n'y touche pas.
+        foreach (var button in config.Profiles.SelectMany(p => p.AllButtons()).SelectMany(b => b.Extras().Prepend(b)))
+            if (button.Steps.Any(s => s.Action == ActionKind.Mouse))
+                foreach (var step in button.Steps) step.Windowed = true;
     }
 
     public static void Save(DeckConfig config)
@@ -359,6 +383,6 @@ public static class Store
         home.Buttons[10] = Volume("Volume +", "up");
         home.Buttons[11] = new() { Label = "Page 2", Action = ActionKind.Page, Target = second.Id };
         second.Buttons[11] = new() { Label = "Accueil", Action = ActionKind.Page, Target = home.Id, Icon = "\uE80F" };
-        return new DeckConfig { Profiles = { new DeckProfile { Name = "Principal", Pages = { home, second } } } };
+        return new DeckConfig { Format = 1, Profiles = { new DeckProfile { Name = "Principal", Pages = { home, second } } } };
     }
 }

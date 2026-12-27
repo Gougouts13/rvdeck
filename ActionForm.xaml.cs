@@ -31,9 +31,12 @@ public partial class ActionForm : UserControl
 
     readonly System.Windows.Threading.DispatcherTimer cursorTimer = new() { Interval = TimeSpan.FromMilliseconds(50) };
 
+    readonly CheckBox fullBox = new() { Content = "Ouvrir la fenêtre en plein écran", IsChecked = true, Margin = new Thickness(0, 14, 0, 0) };
+
     public ActionForm()
     {
         InitializeComponent();
+        OpenWithPanel.Children.Add(fullBox);
         Unloaded += (_, _) => cursorTimer.Stop();
         CaptureSouris.Attach(this, cursorTimer, MousePanel, CursorText, XBox, YBox);
         MarcheArriere.Attach(this, steps, StepList, ScenarioPanel);
@@ -66,6 +69,7 @@ public partial class ActionForm : UserControl
         MouseList.SelectedIndex = 0;
         ShowDelay(a.Action == ActionKind.Delay && a.Amount > 0 ? a.Amount : 1000);
         OpenWithBox.Text = a.OpenWith;
+        fullBox.IsChecked = !a.Windowed;
         context = a.Context;
 
         switch (a.Action)
@@ -97,6 +101,7 @@ public partial class ActionForm : UserControl
     {
         var a = new DeckAction { Action = Kind };
         if (Kind is ActionKind.Launch or ActionKind.Web) a.OpenWith = OpenWithBox.Text.Trim().Trim('"');
+        a.Windowed = Kind is ActionKind.Launch or ActionKind.Web && fullBox.IsChecked != true;
         switch (Kind)
         {
             case ActionKind.Launch: a.Target = PathBox.Text.Trim().Trim('"'); a.Args = ArgsBox.Text.Trim(); break;

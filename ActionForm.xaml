@@ -78,7 +78,7 @@
 
       <ListBox x:Name="MediaList" Style="{StaticResource Chips}" SelectionChanged="List_Changed" AutomationProperties.Name="Commande de musique"/>
       <TextBlock x:Name="FolderPanel" Style="{StaticResource Caption}" TextWrapping="Wrap"
-                 Text="Ce bouton ouvre un nouvel écran de 12 boutons. Donne-lui un nom à gauche, enregistre, puis clique dessus pour l'ouvrir et le remplir. « Retour », en bas, ramène à l'écran d'avant."/>
+                 Text="Ce bouton ouvre un nouvel écran de 16 boutons. Donne-lui un nom à gauche, enregistre, puis clique dessus pour l'ouvrir et le remplir. « Retour », en bas, ramène à l'écran d'avant."/>
       <ListBox x:Name="PageList" Style="{StaticResource Chips}" SelectionChanged="List_Changed" AutomationProperties.Name="Page à ouvrir"/>
       <ListBox x:Name="ProfileList" Style="{StaticResource Chips}" SelectionChanged="List_Changed" AutomationProperties.Name="Profil à ouvrir"/>
 

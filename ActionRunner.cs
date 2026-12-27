@@ -13,14 +13,18 @@ public static class ActionRunner
         switch (a.Action)
         {
             case ActionKind.Launch:
+                var enlarge = a.Windowed ? null : PleinEcran.Prepare(false);
                 if (a.OpenWith == "") Open(a.Target, a.Args);
                 else Open(a.OpenWith, $"{a.Args} \"{a.Target}\"".Trim());
+                enlarge?.Invoke();
                 break;
             case ActionKind.Web:
                 var url = a.Target.Contains("://") || a.Target.StartsWith("mailto:") ? a.Target : "https://" + a.Target;
                 // Un guillemet dans l'adresse ne doit pas ajouter de paramètres au programme choisi.
+                var enlargeSite = a.Windowed ? null : PleinEcran.Prepare(true);
                 if (a.OpenWith == "") Open(url, "");
                 else Open(a.OpenWith, $"\"{url.Replace("\"", "%22")}\"");
+                enlargeSite?.Invoke();
                 break;
             case ActionKind.Elgato: await Elgato.PressAsync(a, token); break;
             case ActionKind.Close: return CloseApp(a.Target, a.Force);

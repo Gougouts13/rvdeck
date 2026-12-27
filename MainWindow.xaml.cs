@@ -109,6 +109,7 @@ public partial class MainWindow : Window, IDeck
     {
         ProfileButton.Content = Profile.Name + "  ▾";
         Deck.Children.Clear();
+        Deck.Rows = Store.ButtonsPerPage / Deck.Columns;
         for (int i = 0; i < Store.ButtonsPerPage; i++) Deck.Children.Add(CreateKey(i));
 
         Pages.Children.Clear();

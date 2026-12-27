@@ -25,6 +25,12 @@ button.cur{background:#FFB02E;color:#1B1405;font-weight:600}
 #cover{position:fixed;inset:0;background:#14171D;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;font-size:18px}
 #cover b{font-size:34px}#cover b i{color:#FFB02E;font-style:normal}#cover span{color:#A3ACBA}
 [hidden]{display:none!important}
+/* téléphone couché : la barre passe sur le côté, pour des touches plus grandes */
+@media (orientation:landscape) and (max-height:500px){
+body{flex-direction:row}#bar{flex-direction:column;width:150px;padding:10px}
+#tabs{flex-direction:column;align-items:stretch;width:100%;min-height:0;overflow:hidden auto;touch-action:pan-y}
+#tabs button,#crumb{overflow:hidden;text-overflow:ellipsis}#crumb{white-space:normal}#toast{bottom:12px}
+}
 </style></head><body>
 <div id="deck"></div>
 <div id="bar"><div id="tabs"></div><button id="full" aria-label="Plein écran">⛶</button></div>
@@ -47,7 +53,7 @@ function connect(){
 const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove('on'),4000)}
 function size(){
-  const w=deck.clientWidth,h=deck.clientHeight,wide=w>=h,c=wide?4:3,r=wide?3:4,g=Math.max(6,Math.round(Math.min(w,h)*.02));
+  const w=deck.clientWidth,h=deck.clientHeight,c=4,r=4,g=Math.max(6,Math.round(Math.min(w,h)*.02));
   const s=Math.floor(Math.min((w-g*(c+1))/c,(h-g*(r+1))/r));
   deck.style.setProperty('--g',g+'px');deck.style.setProperty('--s',s+'px');deck.style.gridTemplateColumns=`repeat(${c},${s}px)`;
 }

@@ -82,6 +82,30 @@ public static class Native
         return result;
     }
 
+    /// <summary>Fenêtres d'applications visibles, sans chercher leur programme.</summary>
+    public static List<IntPtr> TopWindows()
+    {
+        var result = new List<IntPtr>();
+        EnumWindows((window, _) =>
+        {
+            if (IsWindowVisible(window) && GetWindow(window, 4) == IntPtr.Zero && !IsDesktop(window) && !IsOurs(window)) result.Add(window);
+            return true;
+        }, IntPtr.Zero);
+        return result;
+    }
+
+    /// <summary>Application au premier plan, ou zéro si c'est RV Deck ou le bureau.</summary>
+    public static IntPtr ForegroundApp()
+    {
+        var window = GetForegroundWindow();
+        return window == IntPtr.Zero || IsOurs(window) || IsDesktop(window) ? IntPtr.Zero : window;
+    }
+
+    /// <summary>Vrai si la fenêtre a un bouton Agrandir : les messages et écrans de démarrage n'en ont pas.</summary>
+    public static bool CanMaximize(IntPtr window) => ((long)GetWindowLongPtr(window, -16) & 0x00010000) != 0;
+
+    public static bool IsBrowser(IntPtr window) => ClassOf(window) is "MozillaWindowClass" || ClassOf(window).StartsWith("Chrome_WidgetWin");
+
     public static void CloseWindow(IntPtr window) => PostMessage(window, 0x0010, IntPtr.Zero, IntPtr.Zero);
 
     /// <summary>Ferme la dernière application utilisée, comme un clic sur sa croix.</summary>
