@@ -29,7 +29,8 @@ public static class KeyFace
     /// <summary>Nom choisi, sinon titre envoyé par le plugin Elgato.</summary>
     public static string Title(DeckButton b) => b.Label != "" || b.Action != ActionKind.Elgato ? b.Label : Elgato.TitleOf(b);
 
-    public static UIElement Build(DeckButton b)
+    /// <param name="hidden">Pour la tablette : l'image est laissée transparente, et son emplacement signalé.</param>
+    public static UIElement Build(DeckButton b, Action<FrameworkElement>? hidden = null)
     {
         var picture = Picture(b);
         var title = Title(b);
@@ -40,7 +41,8 @@ public static class KeyFace
         {
             var brush = new ImageBrush(picture) { Stretch = Stretch.UniformToFill };
             var back = new Border { CornerRadius = new CornerRadius(15), Margin = new Thickness(1.5), Background = brush };
-            if (b.Image != "") GifAnime.Play(back, Store.ImagePath(b.Image), frame => brush.ImageSource = frame);
+            if (hidden != null) { back.Opacity = 0; hidden(back); }
+            else if (b.Image != "") GifAnime.Play(back, Store.ImagePath(b.Image), frame => brush.ImageSource = frame);
             root.Children.Add(back);
         }
 
@@ -64,7 +66,8 @@ public static class KeyFace
         if (picture != null)
         {
             var image = new Image { Source = picture, MaxWidth = 62, MaxHeight = 62, Stretch = Stretch.Uniform };
-            if (b.Image != "") GifAnime.Play(image, Store.ImagePath(b.Image), frame => image.Source = frame);
+            if (hidden != null) { image.Opacity = 0; hidden(image); }
+            else if (b.Image != "") GifAnime.Play(image, Store.ImagePath(b.Image), frame => image.Source = frame);
             panel.Children.Add(image);
         }
         else

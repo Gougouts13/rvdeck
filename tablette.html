@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#14171D"><title>RV Deck</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;background:#14171D;color:#F1F3F6;font-family:"Segoe UI",Roboto,sans-serif;overflow:hidden;touch-action:none}
+body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#deck{flex:1;min-height:0;display:grid;place-content:center;gap:var(--g);--g:10px}
+.key{position:relative;width:var(--s);height:var(--s);border-radius:12.7%;transition:transform .08s}
+.key.on{transform:scale(.93)}
+.key.empty{opacity:.25}
+.key img{position:absolute;display:block;pointer-events:none}
+.key .face{inset:0;width:100%;height:100%}
+.key .gif{object-fit:contain}.key .gif.fill{object-fit:cover;border-radius:12%}
+.key .back{position:absolute;inset:0;border-radius:12.7%}
+#bar{display:flex;gap:8px;align-items:center;padding:8px 12px 10px;min-height:58px}
+#tabs{flex:1;display:flex;gap:8px;overflow-x:auto;touch-action:pan-x;scrollbar-width:none;align-items:center}
+#tabs::-webkit-scrollbar{display:none}
+button{font:inherit;font-size:16px;color:#F1F3F6;background:#2A303B;border:0;border-radius:8px;padding:10px 18px;white-space:nowrap;flex:none}
+button.cur{background:#FFB02E;color:#1B1405;font-weight:600}
+#crumb{color:#A3ACBA;white-space:nowrap}
+#toast{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);max-width:90%;background:#1D222B;border:1px solid #FFB02E;border-radius:8px;padding:10px 16px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+#cover{position:fixed;inset:0;background:#14171D;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;font-size:18px}
+#cover b{font-size:34px}#cover b i{color:#FFB02E;font-style:normal}#cover span{color:#A3ACBA}
+[hidden]{display:none!important}
+</style></head><body>
+<div id="deck"></div>
+<div id="bar"><div id="tabs"></div><button id="full" aria-label="Plein écran">⛶</button></div>
+<div id="toast" role="status"></div>
+<div id="cover"><b><i>RV</i> Deck</b><div id="msg">Touche l'écran pour commencer</div><span id="sub"></span></div>
+<script>
+const $=id=>document.getElementById(id),deck=$('deck'),base=location.pathname.replace(/[^/]*$/,'');
+let ws,state,online=false,started=false,lock,toastTimer;
+function cover(){
+  const show=!started||!online;$('cover').hidden=!show;
+  $('msg').textContent=online?"Touche l'écran pour commencer":'Connexion à RV Deck…';
+  $('sub').textContent=online?'':"Vérifie que le câble est branché et que RV Deck est ouvert sur le PC.";
+}
+function connect(){
+  ws=new WebSocket('ws://'+location.host+base+'ws');
+  ws.onopen=()=>{online=true;cover()};
+  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.toast!==undefined)toast(m.toast);else{state=m;draw()}};
+  ws.onclose=()=>{online=false;cover();setTimeout(connect,1500)};
+}
+const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove('on'),4000)}
+function size(){
+  const w=deck.clientWidth,h=deck.clientHeight,wide=w>=h,c=wide?4:3,r=wide?3:4,g=Math.max(6,Math.round(Math.min(w,h)*.02));
+  const s=Math.floor(Math.min((w-g*(c+1))/c,(h-g*(r+1))/r));
+  deck.style.setProperty('--g',g+'px');deck.style.setProperty('--s',s+'px');deck.style.gridTemplateColumns=`repeat(${c},${s}px)`;
+}
+function img(cls,src,box){const i=new Image();i.className=cls;i.draggable=false;i.src=base+src;i.alt='';if(box)Object.assign(i.style,{left:box[0]+'%',top:box[1]+'%',width:box[2]+'%',height:box[3]+'%'});return i}
+function draw(){
+  // on ne touche qu'aux boutons qui ont changé, pour ne pas relancer les gifs
+  state.keys.forEach((k,i)=>{
+    let e=deck.children[i];if(!e){e=document.createElement('div');deck.append(e)}
+    const sig=JSON.stringify(k);if(e.dataset.sig===sig)return;
+    e.dataset.sig=sig;e.className='key'+(k.empty?' empty':'');e.setAttribute('role','button');e.setAttribute('aria-label',k.name);
+    const parts=[];
+    if(k.gif){const b=document.createElement('div');b.className='back';b.style.background=k.color;parts.push(b,img('gif'+(k.fill?' fill':''),'gif/'+k.gif,k.box))}
+    parts.push(img('face','img/'+k.face));e.replaceChildren(...parts);
+  });
+  const t=$('tabs');t.replaceChildren();
+  if(state.path){const b=document.createElement('button');b.className='cur';b.textContent='← Retour';b.onclick=()=>send({a:'back'});const c=document.createElement('span');c.id='crumb';c.textContent=state.path;t.append(b,c)}
+  else state.tabs.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;if(i===state.tab)b.className='cur';b.onclick=()=>send({a:'page',i});t.append(b);if(i===state.tab)b.scrollIntoView({inline:'center',block:'nearest'})});
+  size();
+}
+let down;
+deck.addEventListener('pointerdown',e=>{const k=e.target.closest('.key');down={k,x:e.clientX,y:e.clientY,id:e.pointerId};if(k)k.classList.add('on')});
+addEventListener('pointerup',e=>{
+  if(!down||down.id!==e.pointerId)return;const d=down,dx=e.clientX-d.x,dy=e.clientY-d.y;down=null;if(d.k)d.k.classList.remove('on');
+  if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy)){if(!state.path)send({a:'step',i:dx<0?1:-1});return}
+  if(!d.k||Math.hypot(dx,dy)>25||d.k.classList.contains('empty'))return;
+  if(navigator.vibrate)navigator.vibrate(12);
+  send({a:'press',page:state.page,i:[...deck.children].indexOf(d.k)});
+});
+addEventListener('pointercancel',()=>{if(down&&down.k)down.k.classList.remove('on');down=null});
+addEventListener('contextmenu',e=>e.preventDefault());
+async function awake(){try{lock=await navigator.wakeLock.request('screen')}catch{}}
+async function full(){try{await document.documentElement.requestFullscreen({navigationUI:'hide'})}catch{}}
+$('cover').onclick=()=>{if(!online)return;started=true;cover();full();awake()};
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():full();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&started)awake()});
+new ResizeObserver(size).observe(deck);cover();connect();
+</script></body></html>

@@ -174,6 +174,11 @@ public class DeckConfig
     public double MiniHeight { get; set; } = 316;
     /// <summary>Jour de la dernière recherche de mise à jour.</summary>
     public string LastUpdateCheck { get; set; } = "";
+    /// <summary>Touches affichées sur un appareil Android branché en USB.</summary>
+    public bool Tablet { get; set; }
+    /// <summary>Clé secrète de l'adresse ouverte sur l'appareil.</summary>
+    public string TabletKey { get; set; } = "";
+    public int TabletPort { get; set; } = 47812;
 
     // Réglages de la version 1, convertis en profil au chargement.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<DeckPage>? Pages { get; set; }

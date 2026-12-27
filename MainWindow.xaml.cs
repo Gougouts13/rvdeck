@@ -11,7 +11,7 @@ using Microsoft.Win32;
 
 namespace RVDeck;
 
-public partial class MainWindow : Window
+public partial class MainWindow : Window, IDeck
 {
     const string Hint = "Clic droit sur un bouton pour le modifier.";
     const string KeyFormat = "RVDeckKey", ActionFormat = "RVDeckAction";
@@ -26,6 +26,8 @@ public partial class MainWindow : Window
     /// <summary>Dossiers ouverts, du premier au dernier ; vide quand on est sur une page.</summary>
     readonly List<DeckButton> path = new();
     bool fullScreen;
+    readonly Tablette tablet;
+    TabletteWindow? tabletWindow;
     readonly Dictionary<DeckButton, CancellationTokenSource> running = new();
     readonly bool ready;
     DeckButton? copied;
@@ -45,6 +47,11 @@ public partial class MainWindow : Window
         ((DockPanel)ProfileButton.Parent).Children.OfType<TextBlock>().First().Inlines.Add(
             new System.Windows.Documents.Run("  " + AboutWindow.Version) { FontSize = 12, FontWeight = FontWeights.Normal, Foreground = (Brush)FindResource("Muted") });
         config = Store.Load(out var warning);
+        tablet = new Tablette(this, config);
+        var tabletButton = new Button { Style = (Style)FindResource("Glyph"), Content = "\uE8EA", ToolTip = "Afficher les boutons sur une tablette ou un téléphone" };
+        AutomationProperties.SetName(tabletButton, "Tablette ou téléphone");
+        tabletButton.Click += (_, _) => ShowTablet();
+        ((StackPanel)PluginsButton.Parent).Children.Insert(1, tabletButton);
         ApplyMode();
         Topmost = config.Topmost;
         PinButton.IsChecked = config.Topmost;
@@ -78,6 +85,7 @@ public partial class MainWindow : Window
         ready = true;
         Loaded += async (_, _) =>
         {
+            if (config.Tablet) tablet.Start();
             await Task.Delay(2000);
             if (IsLoaded) await Updater.AutoCheckAsync(this, config);
         };
@@ -112,6 +120,7 @@ public partial class MainWindow : Window
         Elgato.Show(CurrentPage.Buttons);
         foreach (var button in CurrentPage.Buttons)
             if (button is { Action: ActionKind.Web, Icon: "", Image: "" }) LoadSiteIcon(button);
+        tablet.Refresh();
     }
 
     async void LoadSiteIcon(DeckButton button)
@@ -179,6 +188,7 @@ public partial class MainWindow : Window
             key.ToolTip = extras.Count > 0 ? string.Join("\n", extras) : null;
         }
         var title = KeyFace.Title(data);
+        tablet.Refresh();
         AutomationProperties.SetName(key, data.IsEmpty ? $"Bouton {index + 1} vide" : title == "" ? $"Bouton {index + 1}" : title);
     }
 
@@ -821,7 +831,42 @@ public partial class MainWindow : Window
         Status.Foreground = (Brush)FindResource("Accent");
         statusTimer.Stop();
         statusTimer.Start();
+        tablet.Toast(message);
     }
+
+    // ---- Tablette ou téléphone ----
+
+    void ShowTablet()
+    {
+        if (tabletWindow != null) { tabletWindow.Activate(); return; }
+        tabletWindow = new TabletteWindow(this, tablet, config, Save);
+        tabletWindow.Closed += (_, _) => tabletWindow = null;
+        tabletWindow.Show();
+    }
+
+    public DeckPage RemotePage => CurrentPage;
+    public IReadOnlyList<string> RemoteTabs => PageList.Select(p => p.Name).ToList();
+    public int RemoteTab => Profile.CurrentPage;
+    public string? RemotePath => path.Count == 0 ? null : string.Join("  ›  ", path.Select(FolderName).Prepend(TopPage.Name));
+
+    /// <summary>Pendant qu'on modifie un bouton sur le PC, la tablette ne doit rien changer dessous.</summary>
+    bool RemoteReady()
+    {
+        if (Native.IsAvailable(this)) return true;
+        tablet.Toast("Ferme d'abord la fenêtre de RV Deck ouverte sur le PC.");
+        return false;
+    }
+
+    public async void RemotePress(string page, int index)
+    {
+        if (page != CurrentPage.Id || index is < 0 or >= Store.ButtonsPerPage || CurrentPage.Buttons[index] is not { IsEmpty: false } button || !RemoteReady()) return;
+        await Native.EarnForegroundAsync(this);
+        await ClickAsync(button);
+    }
+
+    public void RemoteGoTo(int tab) { if (tab >= 0 && tab < PageList.Count && RemoteReady()) GoTo(tab); }
+    public void RemoteStep(int delta) { if (path.Count == 0 && RemoteReady()) Step(delta); }
+    public void RemoteBack() { if (RemoteReady()) CloseFolder(); }
 
     void ShowHint()
     {
@@ -853,7 +898,7 @@ public partial class MainWindow : Window
         StatusRow.Height = new GridLength(config.Mini ? 6 : 30);
         DeckBox.Margin = config.Mini ? new Thickness(6, 6, 6, 0) : new Thickness(10, 0, 10, 0);
         PagesRow.Margin = config.Mini ? new Thickness(8, 4, 4, 0) : new Thickness(16, 8, 16, 0);
-        MinWidth = config.Mini ? 200 : 530;
+        MinWidth = config.Mini ? 200 : 564;
         MinHeight = config.Mini ? 190 : 350;
         if (fullScreen) return;
         Width = Math.Max(MinWidth, config.Mini ? config.MiniWidth : config.Width);
@@ -971,6 +1016,7 @@ public partial class MainWindow : Window
     {
         foreach (var cancel in running.Values.ToList()) cancel.Cancel();
         RememberSize();
+        tablet.Stop();
         Elgato.Stop();
         Save();
         base.OnClosing(e);

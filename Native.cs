@@ -108,6 +108,43 @@ public static class Native
         });
     }
 
+    [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr window, int id, uint modifiers, uint vk);
+    [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr window, int id);
+    [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr window);
+
+    /// <summary>Faux quand une fenêtre de RV Deck attend une réponse sur le PC.</summary>
+    public static bool IsAvailable(Window window) => IsWindowEnabled(new WindowInteropHelper(window).Handle);
+
+    /// <summary>
+    /// Appui venu de la tablette : Windows ne laisse passer devant que les programmes qui viennent de recevoir une touche ou un clic.
+    /// On s'envoie donc une touche qui n'existe sur aucun clavier, réservée le temps de la recevoir.
+    /// </summary>
+    public static async Task EarnForegroundAsync(Window window)
+    {
+        const int id = 0x5256;
+        const uint noRepeat = 0x4000, unusedKey = 0xE8;
+        var handle = new WindowInteropHelper(window).Handle;
+        if (HwndSource.FromHwnd(handle) is not { } source || !RegisterHotKey(handle, id, noRepeat, unusedKey)) return;
+        var received = new TaskCompletionSource();
+        IntPtr Hook(IntPtr _, int message, IntPtr w, IntPtr l, ref bool handled)
+        {
+            if (message == 0x0312 && w == id) { handled = true; received.TrySetResult(); }
+            return IntPtr.Zero;
+        }
+        source.AddHook(Hook);
+        try
+        {
+            TapKey((int)unusedKey);
+            await Task.WhenAny(received.Task, Task.Delay(120));
+        }
+        catch (InvalidOperationException) { } // une fenêtre protégée est devant : l'action se fera quand même
+        finally
+        {
+            source.RemoveHook(Hook);
+            UnregisterHotKey(handle, id);
+        }
+    }
+
     static bool IsOurs(IntPtr window)
     {
         GetWindowThreadProcessId(window, out var pid);

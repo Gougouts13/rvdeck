@@ -8,6 +8,7 @@ Un deck de 12 boutons pour Windows, dans l'esprit d'un Stream Deck, sans matéri
 - Position de la souris enregistrée avec F8, Ctrl + Maj ou un bouton (RV Deck se replie 4 secondes)
 - Liste d'actions à classer soi-même : ordre, A à Z, catégories
 - Deuxième et troisième actions avec un double-clic ou un triple-clic
+- Boutons affichés sur un téléphone ou une tablette Android branché en USB
 - Images animées (`.gif`) sur les boutons
 - Export et import d'un seul bouton (`.rvbouton`)
 - Pages, dossiers de boutons et profils, avec export et import
