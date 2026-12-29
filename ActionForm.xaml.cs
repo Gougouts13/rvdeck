@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using Microsoft.Win32;
 
@@ -13,7 +14,12 @@ public partial class ActionForm : UserControl
 {
     record Choice(string Id, string Name) { public override string ToString() => Name; }
     record DelayChoice(int Seconds, string Name) { public override string ToString() => Name; }
-    record StepRow(DeckAction Step, string Text) { public override string ToString() => Text; }
+    record StepRow(DeckAction Step, string Text)
+    {
+        public string Note => string.Join(" ", Step.Note.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries));
+        public Visibility NoteVisibility => Step.Note == "" ? Visibility.Collapsed : Visibility.Visible;
+        public override string ToString() => Step.Note == "" ? Text : $"{Text}, {Note}";
+    }
 
     readonly ObservableCollection<StepRow> steps = new();
     readonly Dictionary<string, Func<string>> fieldReaders = new();
@@ -33,9 +39,40 @@ public partial class ActionForm : UserControl
 
     readonly CheckBox fullBox = new() { Content = "Ouvrir la fenêtre en plein écran", IsChecked = true, Margin = new Thickness(0, 14, 0, 0) };
 
+    readonly TextBox noteBox = new() { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 90, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+    readonly TextBlock noteTitle = new() { Text = "Note (facultatif) : à quoi sert cette action ?" };
+    readonly StackPanel notePanel = new() { Margin = new Thickness(0, 14, 0, 0) };
+
+    /// <summary>Une étape avec sa note en dessous.</summary>
+    static DataTemplate StepTemplate()
+    {
+        FrameworkElementFactory Line(string property)
+        {
+            var line = new FrameworkElementFactory(typeof(TextBlock));
+            line.SetBinding(TextBlock.TextProperty, new Binding(property) { Mode = BindingMode.OneTime });
+            line.SetValue(TextBlock.TextWrappingProperty, TextWrapping.Wrap);
+            return line;
+        }
+        var note = Line(nameof(StepRow.Note));
+        note.SetBinding(VisibilityProperty, new Binding(nameof(StepRow.NoteVisibility)) { Mode = BindingMode.OneTime });
+        note.SetValue(TextBlock.FontStyleProperty, FontStyles.Italic);
+        note.SetValue(OpacityProperty, .75);
+        note.SetValue(MarginProperty, new Thickness(14, 2, 0, 0));
+        var panel = new FrameworkElementFactory(typeof(StackPanel));
+        panel.AppendChild(Line(nameof(StepRow.Text)));
+        panel.AppendChild(note);
+        return new DataTemplate { VisualTree = panel };
+    }
+
     public ActionForm()
     {
         InitializeComponent();
+        noteTitle.Style = (Style)FindResource("Caption");
+        AutomationProperties.SetName(noteBox, "Note");
+        notePanel.Children.Add(noteTitle);
+        notePanel.Children.Add(noteBox);
+        ((StackPanel)Content).Children.Add(notePanel);
+        StepList.ItemTemplate = StepTemplate();
         OpenWithPanel.Children.Add(fullBox);
         Unloaded += (_, _) => cursorTimer.Stop();
         CaptureSouris.Attach(this, cursorTimer, MousePanel, CursorText, XBox, YBox);
@@ -68,6 +105,14 @@ public partial class ActionForm : UserControl
         MouseList.ItemsSource = Catalog.Mouse;
         MouseList.SelectedIndex = 0;
         ShowDelay(a.Action == ActionKind.Delay && a.Amount > 0 ? a.Amount : 1000);
+        noteBox.Text = a.Note;
+        if (isStep)
+        {
+            // Dans une étape, la note vient en premier : elle s'affiche dans la liste du scénario.
+            var root = (StackPanel)Content;
+            root.Children.Remove(notePanel);
+            root.Children.Insert(1, notePanel);
+        }
         OpenWithBox.Text = a.OpenWith;
         fullBox.IsChecked = !a.Windowed;
         context = a.Context;
@@ -99,7 +144,7 @@ public partial class ActionForm : UserControl
 
     public DeckAction Read()
     {
-        var a = new DeckAction { Action = Kind };
+        var a = new DeckAction { Action = Kind, Note = noteBox.Text.Trim() };
         if (Kind is ActionKind.Launch or ActionKind.Web) a.OpenWith = OpenWithBox.Text.Trim().Trim('"');
         a.Windowed = Kind is ActionKind.Launch or ActionKind.Web && fullBox.IsChecked != true;
         switch (Kind)
@@ -170,6 +215,7 @@ public partial class ActionForm : UserControl
 
     void ShowPanel()
     {
+        noteTitle.Text = Kind == ActionKind.Scenario ? "Note (facultatif) : à quoi sert ce scénario ?" : "Note (facultatif) : à quoi sert cette action ?";
         // Dans un scénario, on ne change plus d'action par mégarde : les actions s'ajoutent comme étapes.
         Kinds.Visibility = Kind == ActionKind.Scenario ? Visibility.Collapsed : Visibility.Visible;
         foreach (var (panel, kind) in new (UIElement, ActionKind)[]

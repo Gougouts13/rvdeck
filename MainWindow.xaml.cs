@@ -185,7 +185,8 @@ public partial class MainWindow : Window, IDeck
             key.Background = KeyFace.ParseBrush(data.Color);
             key.Content = KeyFace.Build(data);
             var extras = new[] { ("Double-clic : ", data.Double), ("Triple-clic : ", data.Triple) }
-                .Where(e => e.Item2 != null).Select(e => e.Item1 + (e.Item2!.Action == ActionKind.Scenario ? $"scénario, {e.Item2.Steps.Count} étape{(e.Item2.Steps.Count > 1 ? "s" : "")}" : Catalog.Describe(e.Item2, config))).ToList();
+                .Where(e => e.Item2 != null).Select(e => e.Item1 + (e.Item2!.Action == ActionKind.Scenario ? $"scénario, {e.Item2.Steps.Count} étape{(e.Item2.Steps.Count > 1 ? "s" : "")}" : Catalog.Describe(e.Item2, config)) + (e.Item2.Note == "" ? "" : $" ({e.Item2.Note})")).ToList();
+            if (data.Note != "") extras.Insert(0, data.Note);
             key.ToolTip = extras.Count > 0 ? string.Join("\n", extras) : null;
         }
         var title = KeyFace.Title(data);
@@ -795,7 +796,7 @@ public partial class MainWindow : Window, IDeck
         catch (OperationCanceledException) { Notify($"« {button.Label} » arrêté."); }
         catch (Exception e) when (e is System.Runtime.InteropServices.ExternalException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
-            Notify($"« {button.Label} »{(steps.Count > 1 ? $", étape {number}" : "")} : {e.Message}");
+            Notify($"« {button.Label} »{(steps.Count > 1 ? $", étape {number}{(steps[number - 1].Note is { Length: > 0 } note ? $" ({note})" : "")}" : "")} : {e.Message}");
         }
         finally { running.Remove(button); }
     }

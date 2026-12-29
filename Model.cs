@@ -10,6 +10,8 @@ public enum ActionKind { None, Launch, Web, Hotkey, Text, Media, Page, Close, Vo
 public class DeckAction
 {
     public ActionKind Action { get; set; }
+    /// <summary>Précision écrite par l'utilisateur, par exemple à quoi sert un clic. Sans effet sur l'action.</summary>
+    public string Note { get; set; } = "";
     /// <summary>Fichier, adresse, texte, commande, identifiant de page, de profil ou d'action de plugin.</summary>
     public string Target { get; set; } = "";
     public string Args { get; set; } = "";
@@ -39,7 +41,7 @@ public class DeckAction
     {
         (Action, Target, Args, Amount, Force, Windowed) = (other.Action, other.Target, other.Args, other.Amount, other.Force, other.Windowed);
         (Key, Ctrl, Alt, Shift, Win) = (other.Key, other.Ctrl, other.Alt, other.Shift, other.Win);
-        (OpenWith, Context) = (other.OpenWith, other.Context);
+        (OpenWith, Context, Note) = (other.OpenWith, other.Context, other.Note);
         (X, Y, Return) = (other.X, other.Y, other.Return);
         Values = new(other.Values);
     }
