@@ -18,7 +18,7 @@ public static class GifAnime
     /// <summary>Fait défiler les images tant que l'élément est à l'écran. Sans effet pour une image fixe.</summary>
     public static async void Play(FrameworkElement host, string path, Action<ImageSource> show)
     {
-        if (!Path.GetExtension(path).Equals(".gif", StringComparison.OrdinalIgnoreCase)) return;
+        if (!IsGif(path)) return;
         if (!Cache.TryGetValue(path, out var task)) Cache[path] = task = Task.Run(() => Read(path));
         if (await task is not { } gif) return;
 
@@ -37,6 +37,58 @@ public static class GifAnime
         host.Unloaded += (_, _) => timer.Stop();
         if (host.IsLoaded) { Next(); timer.Start(); }
     }
+
+    public static bool IsGif(string path) => Path.GetExtension(path).Equals(".gif", StringComparison.OrdinalIgnoreCase);
+
+    // ---- Vignettes de la bibliothèque ----
+
+    static readonly Dictionary<string, Task<ImageSource?>> Thumbnails = new();
+    static readonly SemaphoreSlim OneAtATime = new(1);
+
+    /// <summary>Petite image d'un gif. Beaucoup d'animations commencent par une image vide : on en prend une où l'on voit quelque chose.</summary>
+    public static Task<ImageSource?> ThumbnailAsync(string path)
+    {
+        if (!Thumbnails.TryGetValue(path, out var task)) Thumbnails[path] = task = Task.Run(async () =>
+        {
+            await OneAtATime.WaitAsync();
+            try { return ReadThumbnail(path) ?? KeyFace.LoadImage(path); }
+            finally { OneAtATime.Release(); }
+        });
+        return task;
+    }
+
+    static ImageSource? ReadThumbnail(string path)
+    {
+        try
+        {
+            var (width, height, parts) = Parse(File.ReadAllBytes(path));
+            var canvas = new byte[width * height * 4];
+            byte[]? best = null;
+            var bestSeen = 0;
+            for (var i = 0; i <= parts.Count / 2 && i < parts.Count; i++)
+            {
+                var part = parts[i];
+                var before = part.Disposal == 3 ? (byte[])canvas.Clone() : null;
+                Paint(canvas, width, height, part, Unpack(part));
+                if (i == 0 || i == parts.Count / 4 || i == parts.Count / 2)
+                {
+                    var seen = 0;
+                    for (var at = 3; at < canvas.Length; at += 4) if (canvas[at] != 0) seen++;
+                    if (seen > bestSeen) (best, bestSeen) = ((byte[])canvas.Clone(), seen);
+                    // La première image suffit si elle montre déjà quelque chose.
+                    if (i == 0 && seen > width * height / 10) break;
+                }
+                if (part.Disposal == 2) Paint(canvas, width, height, part, null);
+                else if (before != null) canvas = before;
+            }
+            return best == null ? null : Shrink(BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null, best, width * 4), Math.Min(1, 72.0 / Math.Min(width, height)));
+        }
+        catch (Exception e) when (Unreadable(e)) { return null; }
+    }
+
+    static bool Unreadable(Exception e) => e is IOException or NotSupportedException or UnauthorizedAccessException or ArgumentException
+        or InvalidOperationException or IndexOutOfRangeException or OverflowException or OutOfMemoryException
+        or System.Runtime.InteropServices.COMException;
 
     static Gif? Read(string path)
     {
@@ -66,9 +118,7 @@ public static class GifAnime
             }
             return new Gif(frames, ends);
         }
-        catch (Exception e) when (e is IOException or NotSupportedException or UnauthorizedAccessException or ArgumentException
-            or InvalidOperationException or IndexOutOfRangeException or OverflowException or OutOfMemoryException
-            or System.Runtime.InteropServices.COMException)
+        catch (Exception e) when (Unreadable(e))
         {
             return null;   // la première image reste affichée
         }

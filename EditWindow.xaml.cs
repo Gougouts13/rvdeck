@@ -9,10 +9,32 @@ namespace RVDeck;
 public partial class EditWindow : Window
 {
     /// <summary>Un symbole intégré ou une image personnelle.</summary>
-    record IconChoice(string Glyph, string Image)
+    // Une classe et non un record : l'image chargée après coup changerait l'identité du choix,
+    // et la liste ne saurait plus désélectionner l'ancienne icône.
+    sealed class IconChoice(string glyph, string image) : System.ComponentModel.INotifyPropertyChanged
     {
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+        bool asked;
+        public string Glyph => glyph;
+        public string Image => image;
         ImageSource? picture;
-        public ImageSource? Picture => Image == "" ? null : picture ??= KeyFace.LoadImage(Store.ImagePath(Image));
+        public ImageSource? Picture
+        {
+            get
+            {
+                if (asked || Image == "") return picture;
+                asked = true;
+                var path = Store.ImagePath(Image);
+                if (GifAnime.IsGif(path)) LoadGif(path); else picture = KeyFace.LoadImage(path);
+                return picture;
+            }
+        }
+
+        async void LoadGif(string path)
+        {
+            picture = await GifAnime.ThumbnailAsync(path);
+            PropertyChanged?.Invoke(this, new(nameof(Picture)));
+        }
     }
 
     const string ActionTab = "Action", DoubleTab = "Double-clic", TripleTab = "Triple-clic", StyleTab = "Personnalisation", BaseFont = "Segoe UI";
