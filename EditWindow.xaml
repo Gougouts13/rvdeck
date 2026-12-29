@@ -17,7 +17,12 @@
 
     <DockPanel>
       <DockPanel DockPanel.Dock="Top">
-        <Button x:Name="Preview" Style="{StaticResource DeckKey}" Margin="0,0,16,0" VerticalAlignment="Top" IsHitTestVisible="False" AllowDrop="False"/>
+        <StackPanel Width="126" Margin="0,0,16,0">
+          <Button x:Name="Preview" Style="{StaticResource DeckKey}" Margin="0" IsHitTestVisible="False" AllowDrop="False"/>
+          <CheckBox x:Name="FillBox" Margin="0,8,0,0" Checked="Fill_Click" Unchecked="Fill_Click" AutomationProperties.Name="L'icône remplit toute la touche">
+            <TextBlock TextWrapping="Wrap" Text="L'icône remplit toute la touche"/>
+          </CheckBox>
+        </StackPanel>
         <StackPanel>
           <TextBlock Style="{StaticResource Caption}" Text="Nom affiché"/>
           <TextBox x:Name="LabelBox" MaxLength="40" TextChanged="Label_Changed" AutomationProperties.Name="Nom affiché"/>
@@ -32,7 +37,6 @@
         </StackPanel>
         <TextBlock Style="{StaticResource Caption}" Text="Icône" VerticalAlignment="Center" Margin="0"/>
       </DockPanel>
-      <CheckBox x:Name="FillBox" DockPanel.Dock="Bottom" Margin="0,8,0,0" Content="L'image remplit toute la touche" Click="Fill_Click"/>
       <ScrollViewer x:Name="IconScroll" VerticalScrollBarVisibility="Auto" Background="Transparent" AllowDrop="True" DragOver="Icons_DragOver" Drop="Icons_Drop">
         <ListBox x:Name="Icons" Style="{StaticResource Chips}" SelectionChanged="Icon_Changed" AutomationProperties.Name="Icône"
                  PreviewMouseRightButtonDown="Icons_RightDown" MouseRightButtonUp="Icons_RightUp">

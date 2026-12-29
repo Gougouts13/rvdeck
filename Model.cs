@@ -59,7 +59,7 @@ public class DeckButton : DeckAction
     public string Icon { get; set; } = "";
     /// <summary>Nom d'un fichier du dossier data\images.</summary>
     public string Image { get; set; } = "";
-    /// <summary>L'image occupe toute la touche.</summary>
+    /// <summary>L'icône ou l'image occupe toute la touche.</summary>
     public bool ImageFill { get; set; }
     public string Color { get; set; } = Store.DefaultColor;
     /// <summary>Police du nom ; vide = Segoe UI.</summary>

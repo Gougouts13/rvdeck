@@ -126,7 +126,7 @@ public partial class EditWindow : Window
         Error.Text = "";
         draft.Label = LabelBox.Text.Trim();
         draft.CopyActionFrom(Form.Read());
-        FillBox.Visibility = draft.Image != "" ? Visibility.Visible : Visibility.Collapsed;
+        FillBox.Visibility = KeyFace.FillsItself(draft) ? Visibility.Collapsed : Visibility.Visible;
         Preview.Background = KeyFace.ParseBrush(draft.Color);
         Preview.Content = KeyFace.Build(draft);
     }

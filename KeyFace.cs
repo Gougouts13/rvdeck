@@ -34,10 +34,11 @@ public static class KeyFace
     {
         var picture = Picture(b);
         var title = Title(b);
-        var fill = picture != null && (b.Image != "" ? b.ImageFill : b.Action == ActionKind.Elgato && b.Icon == "");
+        var fill = FillsItself(b) ? picture != null : b.ImageFill;
         var root = new Grid();
         RenderOptions.SetBitmapScalingMode(root, BitmapScalingMode.HighQuality);
-        if (fill)
+        if (fill && picture == null) root.Children.Add(Symbol(b, 88));
+        else if (fill)
         {
             var brush = new ImageBrush(picture) { Stretch = Stretch.UniformToFill };
             var back = new Border { CornerRadius = new CornerRadius(15), Margin = new Thickness(1.5), Background = brush };
@@ -71,14 +72,19 @@ public static class KeyFace
             panel.Children.Add(image);
         }
         else
-            panel.Children.Add(new TextBlock
-            {
-                Text = b.Icon != "" ? b.Icon : Catalog.Glyph(b), FontFamily = Glyphs, FontSize = 40,
-                Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            });
+            panel.Children.Add(Symbol(b, 40));
         return root;
     }
+
+    /// <summary>Un plugin Elgato dessine toujours toute la touche.</summary>
+    public static bool FillsItself(DeckButton b) => b.Action == ActionKind.Elgato && b.Icon == "" && b.Image == "";
+
+    static TextBlock Symbol(DeckButton b, double size) => new()
+    {
+        Text = b.Icon != "" ? b.Icon : Catalog.Glyph(b), FontFamily = Glyphs, FontSize = size,
+        Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center
+    };
 
     static ImageSource? Picture(DeckButton b)
     {
